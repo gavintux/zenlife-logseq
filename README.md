@@ -1,10 +1,10 @@
-# zenLife for Logseq (`gavintux/zenlife-logseq`)
+# zenLife for Logseq 2.0 (`gavintux/zenlife-logseq`)
 
-> A curated collection of **8 Agent Skills** and **starter Logseq Templates & Queries** for **Logseq (Markdown Graph)** workflows — multi-format file importing into outliner blocks, business card CRM with Datalog Queries, wikilink expansion, daily inbox synthesis, low-entropy periodic reviews, authentic personal-voice writing with self-gap auditing, publication-grade Excalidraw visual thinking diagrams natively integrated with Logseq `/Draw` (`draws/*.excalidraw`), and unified scheduled automation management (`pages/automations.md` for local Antigravity or remote Linux crontab).
+> A curated collection of **8 Agent Skills**, a **declarative Typed Schema bootstrapper**, and **starter block templates / CLI queries** purpose-built for **Logseq 2.0.4+ DB Graph (`db.sqlite`)** via the official built-in **`logseq` CLI** — multi-format document importing, business card CRM with native Contact Tag Table Views, wikilink expansion, daily inbox synthesis, low-entropy periodic reviews, authentic personal-voice writing with self-gap auditing, publication-grade Excalidraw visual thinking diagrams attached natively via `logseq upsert asset`, and unified scheduled automation management (including `logseq graph backup create`).
 >
-> 一套專為 **Logseq（Markdown Graph）** 知識圖譜打造的 AI Agent Skills 與開箱範本／查詢集合，完整適配 Logseq 原生大綱區塊（Tab 縮排 `- `）、頁面屬性（`key:: value`）、命名空間編碼（`pages/A___B.md`）、`TODO`/`DONE` 任務關鍵字、原生 `/Draw` Excalidraw 畫板（`draws/*.excalidraw`）與 Datalog Queries，遵循 [Agent Skills](https://agentskills.io/) 開放標準，相容 Antigravity、Claude Code、Gemini CLI、Cursor 等 AI 工具。
+> 一套專為 **Logseq 2.0.4+ DB Graph（SQLite 資料庫架構）** 打造的 AI Agent Skills、強型別 Schema 初始化工具與區塊範本集合。全程透過 Logseq 2.0.4 官方內建 **`logseq` CLI** 直接讀寫資料庫（不依賴單向唯讀的 Markdown Mirror），原生善用 **強型別屬性（Typed Properties）、Supertag 表格視圖、原生 Task（`upsert task`）與資產匯入（`upsert asset`）**，遵循 [Agent Skills](https://agentskills.io/) 開放標準，相容 Antigravity、Claude Code、Gemini CLI、Cursor 等 AI 工具。
 
-**快速導覽**：[關於 zenLife](#關於-zenlife-about-zenlife) · [Logseq 原生適配亮點](#logseq-原生適配設計亮點) · [新手 5 步驟無痛安裝](#新手-5-步驟無痛安裝與設定-getting-started) · [收錄 8 個 Skills 一覽](#收錄-8-個-skills-一覽-included-skills) · [各 Skill 快速使用指南](#各-skill-快速使用指南-quick-start) · [建議 Graph 結構](#客製化與建議-logseq-graph-結構-customization) · [開箱範本與 Queries](#初學者開箱範本與-queries-starter-templates--queries) · [推薦 Logseq 外掛](#推薦搭配的-logseq-外掛程式-recommended-logseq-plugins) · [推薦延伸 Skills](#推薦搭配的其他-skills-recommended-companion-skills) · [升級與更新指南](#既有使用者升級與版本更新指南-upgrading)
+**快速導覽**：[關於 zenLife](#關於-zenlife-about-zenlife) · [Logseq 2.0.4 原生架構亮點](#logseq-204-db-graph-原生架構亮點) · [新手 5 步驟無痛安裝](#新手-5-步驟無痛安裝與設定-getting-started) · [收錄 8 個 Skills 一覽](#收錄-8-個-skills-一覽-included-skills) · [各 Skill 快速使用指南](#各-skill-快速使用指南-quick-start) · [強型別 Schema 與目錄規劃](#強型別-schema-與-db-架構規劃-schema--layout) · [Logseq 2.0 生態與外掛](#logseq-204-原生能力與推薦外掛-ecosystem--plugins) · [推薦延伸 Skills](#推薦搭配的其他-skills-recommended-companion-skills) · [升級指南](#既有使用者升級與版本更新指南-upgrading)
 
 ---
 
@@ -28,133 +28,90 @@
 
 ---
 
-## Logseq 原生適配設計亮點
+## Logseq 2.0.4 DB Graph 原生架構亮點
 
-相較於傳統資料夾式 Markdown 工具，本專案從底層完整重構以契合 **Logseq Markdown Graph** 哲學：
+本專案針對 **Logseq 2.0.4（SQLite DB Graph）** 重新設計，徹底避開舊版檔案式工具在 2.0 上的相容地雷：
 
-| 維度 | Logseq 原生實作方式 |
+| 維度 | Logseq 2.0.4 DB 原生設計 |
 | :--- | :--- |
-| **頁面與命名空間** | 扁平存放於 `pages/`，透過 Logseq 原生 `___` 編碼命名空間（如 `pages/02領域___人脈名片___王大明.md` → `[[02領域/人脈名片/王大明]]`） |
-| **頁面屬性** | 採用頂部 `key:: value` 語法（不使用 YAML `---`）；日期統一為 `[[YYYY-MM-DD]]` 自動連回 Journal；名片職稱採用 `job-title::` **避開 Logseq 保留屬性 `title::` 覆寫頁面名稱的經典地雷** |
-| **大綱與任務** | 全程輸出 Tab 縮排 Outliner 區塊（`- ` / `\t- `）、`TODO`/`DONE` 任務關鍵字、`collapsed:: true` 折疊區塊與 `#+BEGIN_TIP`/`#+BEGIN_NOTE` 提示框 |
-| **動態資料庫視圖** | 以 Logseq 原生 Simple Queries（`{{query ...}}`）與 Advanced Datalog Queries（`#+BEGIN_QUERY ... #+END_QUERY`）提供表格視圖，免第三方外掛即可篩選名片、復盤、Wiki 與專案 |
-| **視覺思考圖表** | 深度整合 Logseq **內建 Excalidraw（`/Draw`）**，四顆 Python 排版引擎預設直接輸出 `.excalidraw` 至 `draws/`，於任何頁面寫入 `[[draws/主題.mindmap.excalidraw]]` 即可頁內渲染編輯（免外掛！） |
-| **收件匣雜訊隔離** | 外部語音／名片收件匣置於 `00inbox/` 並透過 `logseq/config.edn` `:hidden` 隱藏，避免原始語音稿污染圖譜；同時支援直接掃描當日 Journal 含 `#inbox` / `#inbox/spark` 的區塊 |
+| **真實資料層讀寫** | 透過官方 **`logseq` CLI**（`upsert page/block/task/asset/tag/property`、`list`、`show`、`query`）直接讀寫 `db.sqlite`，絕不修改單向唯讀的 Markdown Mirror 檔案（避免變更被覆蓋）。 |
+| **強型別 Schema & 表格視圖** | 內建 [`templates/zenlife-schema.json`](./templates/zenlife-schema.json) 與一鍵初始化腳本，直接建立 **43 個強型別屬性**（`date`、`url`、`number`、`default`）與 **27 個 Schema 標籤**（`Contact`、`DailySummary`、`DailyReview`、`Wiki`、`Project`、`Meeting` 等）。在 Logseq 2.0 點開任一標籤即享原生資料庫表格、篩選與分組視圖！ |
+| **嚴守 2.0 CLI 最佳實務** | 100% 遵循 `logseq skill show` 官方規範：任務狀態一律透過 `logseq upsert task --status todo` 建立（絕不在文字中硬寫 `TODO`/`DONE`）；標籤一律使用顯式 EDN 向量 `--update-tags '["Tag"]'`（不把 `#Tag` 塞進內容）；階層大綱一律以 `--blocks-file` 寫入父子區塊樹。 |
+| **原生資產與名片匯入** | 名片照片（HEIC 自動轉 JPEG）與四引擎產出的 `.excalidraw` 思考圖皆直接透過 `logseq upsert asset` 匯入 DB 資產庫並附掛至目標頁面。 |
+| **原生每日 Journal 直寫** | `write-in-my-voice` 模式 B 呼叫 `logseq upsert block`（省略 `--target-page` 預設直寫今日 Journal），無須手動猜測日期檔名格式。 |
+| **原生資料庫備份納管** | `logseq-automations` 內建 `logseq graph backup create` 每日定時資料庫快照服務，搭配本機 Antigravity 或遠端 Linux 排程更安心。 |
+
+> **註**：若你仍在使用舊版純檔案式 **Logseq OG（File-based Markdown Graph）**，請留意本專案主線已全面升級對齊 **Logseq 2.0.4+ DB Graph**。
 
 ---
 
 ## 新手 5 步驟無痛安裝與設定 (Getting Started)
 
-如果你是第一次使用 **Logseq + AI Agent**，照著以下 **5 個步驟由上而下**完成，大約 10–15 分鐘即可建立可運作的第二大腦工作流。
+照著以下 **5 個步驟由上而下**完成，約 10 分鐘即可在 **Logseq 2.0.4** 建立可運作的第二大腦自動化系統。
 
-### 步驟 1：安裝基礎軟體並建立 Logseq Markdown Graph
-1. **安裝 [Logseq](https://logseq.com/)**，開啟後建立一個本機 Markdown 圖譜資料夾（Graph，例如 `~/Logseq/MyGraph`）。
-2. **安裝 AI 工具**：安裝 **Antigravity**（或 Claude Code、Gemini CLI、Cursor 等支援 Agent Skills 的工具），並**以你的 Logseq Graph 資料夾作為工作區開啟**。
-3. **確認本機環境**：開啟終端機輸入以下指令，確認已安裝 **Python 3.9+** 與 **Node.js 18+**（供腳本與 `npx skills` CLI 使用）：
+### 步驟 1：確認 Logseq 2.0.4 與官方 `logseq` CLI 環境
+
+1. 安裝 **Logseq 2.0.4+** 並建立一個 DB Graph（例如命名為 `MyGraph`）。
+2. 確認官方 `logseq` CLI（通常位於 `~/.local/bin/logseq`）與 Python 3.9+ / Node 18+ 已就緒：
    ```bash
+   logseq --version
+   logseq doctor
+   logseq graph list
    python3 --version   # 需 >= 3.9
    node --version      # 需 >= 18.0
    ```
+3. **強烈推薦安裝 Logseq 官方內建 `logseq-cli` Skill**：
+   ```bash
+   logseq skill install
+   ```
+   讓 AI Agent 隨時掌握最新版 `logseq` CLI 語法與防踩雷規範。
 
 ---
 
-### 步驟 2：首次使用 Logseq 必做基礎設定（`logseq/config.edn`）
+### 步驟 2：設定目標 Graph、外部收件匣與選用備份
 
-> [!IMPORTANT]
-> 建議在開始建立頁面與執行 Skills 之前，先開啟 Graph 內的 **`logseq/config.edn`**（或在 Logseq 設定 → Edit `config.edn`），核對以下關鍵設定（完整片段可參考 [`templates/logseq-config-snippet.edn`](./templates/logseq-config-snippet.edn)）：
-
-```clojure
-{
- ;; 1. 統一採用 ISO 日期格式，讓 [[YYYY-MM-DD]] 與所有 Skills 完全對齊
- :journal/page-title-format "yyyy-MM-dd"
- :journal/file-name-format "yyyy_MM_dd"
-
- ;; 2. 使用 TODO / DOING / DONE 任務關鍵字
- :preferred-workflow :todo
-
- ;; 3. 每日 Journal 自動套用「Daily Note」範本（需先於步驟 5 複製範本至 pages/）
- :default-templates
- {:journals "Daily Note"}
-
- ;; 4. 隱藏外部暫存收件匣與 AI 技能目錄，避免原始語音雜訊污染圖譜索引
- :hidden ["00inbox" ".agents" ".venv"]
-}
-```
-
-> **版本備份建議**：搭配 Logseq Sync、iCloud Drive、Syncthing 或 Git 定期備份整個 Graph，讓 AI Agent 協作更有安全感。
+1. 設定預設目標 Graph 名稱（建議加入 `~/.zshrc`）：
+   ```bash
+   export LOGSEQ_GRAPH="MyGraph"
+   export ZENLIFE_INBOX_DIR="$HOME/logseq/00inbox"   # 外部語音／手機名片收件匣
+   mkdir -p "$ZENLIFE_INBOX_DIR/cards" "$ZENLIFE_INBOX_DIR/_archive"
+   ```
+2. **選用功能（在 Logseq 2.0.4 Settings 開啟）**：
+   - **Markdown Mirror**：若想用 Git 檢視純文字版本或 `ripgrep` 搜尋，可開啟 Markdown Mirror（僅供唯讀備份與檢索，AI 寫入一律走 `logseq` CLI）。
+   - **Personal Access Token / REST API**（Logseq 2.0.4 新增）：若需要外部服務或自架腳本透過 HTTP 呼叫，可於 Settings 建立 Graph-scoped Personal Access Token。
 
 ---
 
-### 步驟 3：初始化 Graph 目錄與 LLM-Wiki 第二大腦架構
+### 步驟 3：一鍵初始化 zenLife 強型別 Schema 與 LLM-Wiki
 
-在 Antigravity（或你使用的 AI 工具）開啟你的 Logseq Graph 後，將以下 Prompt 完整貼給 Agent 執行，一鍵建立 Logseq 標準目錄、`agent.md` 權限規範與 `wiki/` 命名空間骨架：
+在專案目錄執行一鍵初始化腳本，自動建立全部強型別屬性、27 個 Schema Tags 與 `Wiki Index`、`Wiki Log` 頁面（注意：Logseq 2.0.4 頁面名稱**不可含 `/`**，分類全面由強型別 Schema Tags 負責）：
 
-```text
-實作符合 Karpathy LLM-Wiki (https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) 理念的第二大腦系統，並完整適配 Logseq Markdown Graph 目錄與命名空間（___ 編碼）架構。
+```bash
+# 先乾跑預覽所有預計執行的 logseq CLI 指令
+python3 templates/bootstrap_zenlife_schema.py --graph "MyGraph" --init-wiki --dry-run
 
-請依照以下具體步驟逐步引導我完成初始化：
-
-【步驟 1：建立完整 Logseq Graph 目錄結構】
-請檢查並在目前 Graph 根目錄下建立以下標準目錄架構（若目錄已存在則保留，僅補齊缺失部分）：
-- journals/
-- pages/
-- assets/cards/
-- draws/
-- 00inbox/
-- 00inbox/cards/
-- 00inbox/_archive/
-
-【步驟 2：建立核心規格檔 agent.md】
-在 Graph 根目錄建立包含完整運作規則的 agent.md，明確規範以下核心原則：
-1. 目錄與命名空間權限邊界：
-   - 「讀寫區」：僅限 pages/wiki___*.md（包含 wiki___index.md、wiki___log.md、wiki___概念___*、wiki___綜合___*）。Agent 的所有百科生成、改寫與索引更新皆發生在此。
-   - 「受質輸入區（Ingest Sources）」：00inbox/、pages/03資料___raw___*、pages/03資料___Clippings___*、journals/、其他個人 pages/。
-   - 「嚴格唯讀」：pages/03資料___raw___* 與 pages/03資料___Clippings___* 保存原始文本，Agent 絕不修改或覆寫。01專案/ 與 02領域/ 命名空間除非我明確指示，否則不隨意變更。
-2. Logseq 原生格式規範：
-   - 所有頁面頂部採用 Logseq 原生 key:: value 屬性（不使用 YAML ---）；日期採 [[YYYY-MM-DD]]；多值採逗號分隔 [[雙向連結]]。
-   - 內文一律採用 Tab 縮排 Outliner 區塊（- / \t- ），待辦使用 TODO / DONE，禁止使用 title:: 覆寫頁面顯示名稱。
-   - 檔案存放於扁平 pages/，命名空間 `/` 以 `___` 編碼（例如 [[wiki/概念/第一性原理]] -> pages/wiki___概念___第一性原理.md）。
-3. 知識注入（Ingest）規範：
-   - 拒絕全文搬運：提煉核心定義、邏輯架構與概念本質，濃縮比率維持在原文 10%～25%。
-   - 增量綜合（Incremental Synthesis）：先比對 pages/wiki___* 既有條目；若存在則增量整合，嚴禁無預警覆蓋舊脈絡。
-   - 衝突避讓：若 pages/ 已有同名個人筆記，以個人頁面優先，wiki/ 應以 [[雙向連結]] 引用。
-   - 溯源規範：所有 wiki 條目頂部屬性必含 sources::（指向來源頁面的雙向連結）、updated:: [[YYYY-MM-DD]] 與 categories:: [[Wiki]]。
-
-【步驟 3：初始化 wiki/ 基礎頁面】
-在 pages/ 下建立初始骨架（採 Logseq 屬性與大綱格式）：
-1. pages/wiki___index.md（[[wiki/index]]）：作為全域知識地圖（MOC），建立主題分類架構並保留動態條目索引區。
-2. pages/wiki___log.md（[[wiki/log]]）：建立變更日誌格式（包含日期、操作類型、來源頁面、新增/更新之 Wiki 條目摘要）。
-
-請確認以上架構，並從「步驟 1：建立完整 Logseq Graph 目錄結構」開始執行。從現在起，每一次互動皆受此 agent.md 規範約束。
+# 確認無誤後正式寫入 DB Graph
+python3 templates/bootstrap_zenlife_schema.py --graph "MyGraph" --init-wiki
 ```
+
+（選用）將 [`templates/cli-queries.edn`](./templates/cli-queries.edn) 內的 `:custom-queries` 合併到 `~/logseq/cli.edn`，即可於終端機直接執行 `logseq query --graph "MyGraph" --name contacts-all` 等常用查詢。
 
 ---
 
 ### 步驟 4：安裝本倉庫的 8 個 Skills
 
-你可以選擇**方式 A（對 AI 說話安裝，最適合新手）**或**方式 B（終端機一鍵指令）**：
-
 #### 方式 A：在 Antigravity Agent 中透過 `find-skills` 安裝（推薦新手）
-1. 先安裝搜尋與下載幫手 `find-skills`，在 Agent 對話框中輸入：
-   ```text
-   到 skills.sh 網站幫我下載 find-skills (到目前資料夾)
-   ```
-   > 亦可於終端機直接安裝：`npx skills add vercel-labs/skills@find-skills`
-2. 接著在對話框中輸入：
-   ```text
-   幫我從 gavintux/zenlife-logseq 安裝全部 8 個 Logseq skills 到目前資料夾
-   ```
+```text
+幫我從 gavintux/zenlife-logseq 安裝全部 8 個 Logseq skills 到目前資料夾
+```
 
 #### 方式 B：透過終端機 [Skills CLI (`npx skills`)](https://skills.sh/) 一鍵安裝
-在你的 Logseq Graph 資料夾內開啟終端機執行：
 ```bash
-# 1. 列出本倉庫所有可用 Skills
+# 列出並互動式安裝全部 8 個 Skills
 npx skills add gavintux/zenlife-logseq --list
-
-# 2. 互動式安裝本倉庫 Skills（可一次全選安裝到目前專案）
 npx skills add gavintux/zenlife-logseq
 
-# 3. 或全域安裝單一 Skill（範例）
+# 或全域安裝單一 Skill
 npx skills add gavintux/zenlife-logseq --skill logseq-file-importer -g
 npx skills add gavintux/zenlife-logseq --skill logseq-import-card -g
 npx skills add gavintux/zenlife-logseq --skill logseq-wikilink-expander -g
@@ -167,254 +124,178 @@ npx skills add gavintux/zenlife-logseq --skill logseq-automations -g
 
 ---
 
-### 步驟 5：建立個人寫作基準、匯入開箱範本並驗證
+### 步驟 5：建立 `AboutMe` 個人基準並驗證
 
-1. **一鍵建立 `AboutMe` 個人基準頁（推薦，免手動複製）**：
-   安裝完成後，直接在 Agent 對話框中輸入：
+1. 在 Agent 對話框中輸入：
    ```text
-   幫我初始化個人寫作基準
+   幫我初始化個人寫作基準（目標 Graph：MyGraph）
    ```
-   `write-in-my-voice` 會自動從隨附範本在 `pages/` 建立以下 4 份 Logseq 活文件頁面（已存在則保留不覆蓋），並透過 3 個簡短提問協助你填入個人基準：
-   - `pages/02領域___AboutMe___Judgment___我的寫作風格憲法.md`（必備，三技能共用語氣基準）
-   - `pages/02領域___AboutMe___Judgment___我的決策原則.md`（目標函數、溝通界線與去識別化紅線）
-   - `pages/02領域___AboutMe___Context___我的簡歷.md`（背景摘要與語音轉寫常用專名詞表）
-   - `pages/02領域___AboutMe___Context___我的個性.md`（性格優勢與 AI 互動偏好）
-2. **匯入初學者開箱範本與 Queries（推薦）**：
-   將本倉庫 [`templates/`](./templates/) 內的 `.md` 範本與 `Queries/` 複製到你 Graph 的 `pages/`（建議以命名空間前綴如 `Templates___`、`Queries___` 存放，複製後在 Logseq 內按下 `/template` 即可立即召喚使用！）：
-   ```bash
-   # 範例：將開箱範本以 Templates/ 命名空間複製至你的 Graph pages/（不覆蓋既有檔案）
-   for f in templates/*.md; do cp -n "$f" "/path/to/YourGraph/pages/Templates___$(basename "$f")"; done
-   for f in templates/Input/*.md; do cp -n "$f" "/path/to/YourGraph/pages/Templates___Input___$(basename "$f")"; done
-   for f in templates/Queries/*.md; do cp -n "$f" "/path/to/YourGraph/pages/Queries___$(basename "$f")"; done
-   ```
-3. **驗證安裝成功（挑一句試試看）**：
-   - 在 `00inbox/` 隨手寫一篇今天的小筆記（或在今日 Journal 寫一個帶 `#inbox` 的區塊），對 Agent 說：`彙整今日`
-   - 丟幾句今天發生的事給 Agent，說：`幫我用我的風格寫一篇社群短文`
-   - 晚間對 Agent 說：`復盤今日`
-   - 挑一篇頁面對 Agent 說：`幫我把 @pages/某篇筆記.md 畫成心智圖`（產出至 `draws/`，直接用 `[[draws/...]]` 嵌入 Logseq！）
-   - 想把日常彙整與復盤交給排程自動跑，對 Agent 說：`初始化自動服務`（建立 `pages/automations.md` 並選擇本機 Antigravity 或遠端 Linux 伺服器）
+   `write-in-my-voice` 會透過 `logseq` CLI 自動建立 4 份掛載 `AboutMe` 標籤的活文件頁面：
+   - `我的寫作風格憲法`
+   - `我的決策原則`
+   - `我的簡歷`
+   - `我的個性`
+2. 試跑驗證：
+   - `幫我用我的風格寫一篇社群短文：[幾句真實想法]`
+   - `幫我把這件事寫入今天日誌`（自動寫入 Logseq 2.0.4 今日 Journal！）
+   - `彙整今日` / `復盤今日`
+   - `幫我把「某頁面」畫成心智圖`（產出 `.excalidraw` 並以 `logseq upsert asset` 附掛進頁面）
+   - `初始化自動服務`（建立 DB 內的 `automations` 總控頁，含每日 DB 備份）
 
 ---
 
 ## 收錄 8 個 Skills 一覽 (Included Skills)
 
-| Skill | 功能簡介 | 主要特色 | 適用情境 |
+| Skill | 功能簡介 | Logseq 2.0.4 DB 核心特色 | 適用情境 |
 | :--- | :--- | :--- | :--- |
-| **[`logseq-file-importer`](./skills/logseq-file-importer/SKILL.md)** | 外部文件／資料夾轉檔匯入 Logseq | 支援 PDF、DOC/DOCX、ODT、RTF、XLS/XLSX/ODS/CSV、PPT/PPTX/ODP、HTML；`--logseq` 自動轉為 Tab 縮排大綱，**動態偵測目標 Graph 的 `config.edn`、既有屬性、範本與命名空間** | 匯入會議紀錄、研習講義、公文、簡報與批次資料夾 |
-| **[`logseq-import-card`](./skills/logseq-import-card/SKILL.md)** | 名片照片辨識與人脈管理 | 多模態辨識單張／雙面／批次名片照（支援 iPhone HEIC）；歸檔至 `assets/cards/` 並以 `job-title::` 避開 Logseq `title` 保留字；自動偵測重複聯絡人轉「再次見面」；附 Datalog Queries 總覽 | 手機拍名片同步收件匣、電腦批次建檔、人脈互動追蹤 |
-| **[`logseq-wikilink-expander`](./skills/logseq-wikilink-expander/SKILL.md)** | 雙向連結詞條與空白頁面自動擴充 | 掃描頁面或 Journal 中未建立的 `[[Wikilinks]]` 或空白檔，全圖譜防重檢查（含 `___` 命名空間與大小寫正規化）後依類別套用 Logseq 範本建檔至 `pages/` | 快速補齊原子頁面與未建檔的雙向連結概念卡 |
-| **[`logseq-daily-review`](./skills/logseq-daily-review/SKILL.md)** | 每日收件匣靈感與語音隨記彙整（v1.6） | 雙來源掃描 `00inbox/` 與當日 Journal `#inbox` 區塊，對齊風格憲法產出 Logseq 大綱白話短段彙整與 `TODO` 行動，支援同日增量追加與安全封存（另附 Apple 捷徑） | 每日清空 Inbox、整理語音轉文字碎片靈感 |
-| **[`logseq-review`](./skills/logseq-review/SKILL.md)** | 日／週／月週期閉環復盤（v3.2） | 整合 Graph 近期異動頁面與 Journal、風格憲法與選用 Google Calendar / Tasks，產出 `[[Review/YYYY-MM-DD]]` 原生大綱復盤頁面與 `TODO` 行動 | 每日晚間復盤、每週／每月回顧與行動校準 |
-| **[`write-in-my-voice`](./skills/write-in-my-voice/SKILL.md)** | 個人風格寫作、差距審計與演化（v1.1） | 內建一鍵初始化 `AboutMe` 4 份基準頁，經「初稿 → 6 項自我差距審計 → 改寫二稿」產出去 AI 味文章；支援社群短文（自動去識別化）、實名寫入 `journals/` 大綱、長文與定稿回寫演化 | 寫社群貼文、潤飾文章、記錄實名 Journal、持續養成專屬文風 |
-| **[`logseq-thinking-diagrams`](./skills/logseq-thinking-diagrams/SKILL.md)** | 四大視覺思考 Excalidraw 繪圖引擎（v1.1） | 內建 4 顆零依賴 Python 3 排版引擎與 4 份繪圖規準，預設輸出至 Logseq 原生 `/Draw` `draws/*.excalidraw`，免外掛即可於頁內以 `[[draws/...]]` 嵌入編輯，並支援 `--strict` 零碰撞／極性奇偶驗證 | 讀書與知識架構視覺化、跨部門 SOP 泳道圖、複雜問題因果迴路與槓桿點剖析 |
-| **[`logseq-automations`](./skills/logseq-automations/SKILL.md)** | 排程自動服務總控（v1.0） | 以 `pages/automations.md`（`[[automations]]`）為單一設定來源，一鍵**啟用／修改／停用／重啟／查看**自動服務，支援**本機端 Antigravity** 與**遠端 Linux 伺服器（crontab）** | 定時自動導入 Wiki、匯入名片、每日靈感彙整與日／週／月復盤 |
-
-> **三技能連動亮點**：只要在 Graph 維護一份 `pages/02領域___AboutMe___Judgment___我的寫作風格憲法.md`，**`write-in-my-voice`**、**`logseq-daily-review`** 與 **`logseq-review`** 都會自動讀取同一份活文件作為語氣基準，實現「全圖譜去 AI 味、越用越像你」。
+| **[`logseq-file-importer`](./skills/logseq-file-importer/SKILL.md)** | 外部文件／資料夾轉檔匯入 DB | 支援 PDF/Office/ODF/CSV/HTML；`inspect_graph.py` 動態查 DB Tags 與 Properties；`--logseq` 產出階層清單直接以 `upsert block --blocks-file` 寫入 | 匯入會議紀錄、研習講義、公文、簡報與批次資料夾 |
+| **[`logseq-import-card`](./skills/logseq-import-card/SKILL.md)** | 名片照片辨識與人脈 CRM | 多模態辨識單張／雙面／批次／HEIC 名片；寫入強型別 `Contact` 標籤享原生 Table View；`upsert asset` 匯入原圖、`upsert task` 建跟進事項；防重複轉「再次見面」 | 手機拍名片同步收件匣、電腦批次建檔、人脈互動追蹤 |
+| **[`logseq-wikilink-expander`](./skills/logseq-wikilink-expander/SKILL.md)** | 雙向連結詞條與空白頁擴充 | 以 `logseq show` + `search page` 全庫防重，依實體類別掛載 `Book`/`Author`/`Person`/`Trip`/`Place`/`Note` 標籤建頁寫入大綱 | 快速補齊未建立內容的雙向連結概念卡 |
+| **[`logseq-daily-review`](./skills/logseq-daily-review/SKILL.md)** | 每日靈感與語音隨記彙整（v2.0） | 掃描外部 `00inbox/` 與 DB `Inbox`/`Spark` 區塊，對齊風格憲法寫入 `DailySummary YYYY-MM-DD`（Tag `DailySummary`）與原生 Task，並安全封存原檔 | 每日清空 Inbox、整理語音轉文字碎片靈感 |
+| **[`logseq-review`](./skills/logseq-review/SKILL.md)** | 日／週／月週期閉環復盤（v4.0） | 以 `logseq list page` + `list task` + `show` 彙整 DB 變更、未完成任務與選用 Google Calendar/Tasks，寫入 `Review YYYY-MM-DD`（Tag `DailyReview`）與明日原生 Task | 每日晚間復盤、每週／每月回顧與行動校準 |
+| **[`write-in-my-voice`](./skills/write-in-my-voice/SKILL.md)** | 個人風格寫作與差距審計（v2.0） | 透過 CLI 讀寫 DB `AboutMe` 基準頁，跑「初稿 → 6 項審計 → 二稿」；對外社群短文去識別化、對內日誌直寫今日 Journal、定稿回寫演化文風 | 寫社群貼文、潤飾文章、記錄實名 Journal、演化個人文風 |
+| **[`logseq-thinking-diagrams`](./skills/logseq-thinking-diagrams/SKILL.md)** | 四大視覺思考 Excalidraw 繪圖引擎（v2.0） | 4 顆零依賴 Python 3 排版引擎（心智圖、概念圖、流程圖／泳道圖、系統思考圖 CLD），從 `logseq show` 讀大綱、通過 `--strict` 驗證後以 `upsert asset` 原生附掛至 DB 頁面 | 讀書與知識架構視覺化、SOP 泳道圖、因果迴路與槓桿點剖析 |
+| **[`logseq-automations`](./skills/logseq-automations/SKILL.md)** | 排程自動服務總控（v2.0） | 以 DB 內 `automations` 頁面（Tag `Rules`）為單一來源，統一管理本機 Antigravity 或遠端 Linux 排程，內建每日 `logseq graph backup create` 快照備份 | 定時 DB 備份、自動導入 Wiki、匯入名片、靈感彙整與日／週／月復盤 |
 
 ---
 
 ## 各 Skill 快速使用指南 (Quick Start)
 
 ### 1. `logseq-file-importer` — 外部檔案轉檔匯入
-
-不綁定特定 Graph 結構，執行時會自動掃描你的 `logseq/config.edn`、全圖譜既有頁面屬性、`template::` 範本與命名空間架構，並自動轉為 Tab 縮排 Logseq 大綱，寫入前會顯示預覽供確認。
-
-- **觸發指令範例**：
-  - `匯入 ~/Downloads/會議記錄.docx`
-  - `匯入 ~/Downloads/研習簡報.pptx`
-  - `匯入 ~/Downloads/專案資料夾 所有檔案`
-- **CLI 腳本範例**：
-  ```bash
-  python3 skills/logseq-file-importer/scripts/inspect_graph.py --graph "/path/to/your/graph" --format md
-  python3 skills/logseq-file-importer/scripts/convert_to_md.py "~/Downloads/會議記錄.docx" --graph "/path/to/your/graph" --logseq --json
-  ```
+```bash
+python3 skills/logseq-file-importer/scripts/inspect_graph.py --graph "MyGraph" --format md
+python3 skills/logseq-file-importer/scripts/convert_to_md.py "~/Downloads/會議記錄.docx" --logseq -o /tmp/blocks.md
+```
+對話指令：`匯入 ~/Downloads/會議記錄.docx`、`匯入 ~/Downloads/專案資料夾 所有檔案`。
 
 ### 2. `logseq-import-card` — 名片辨識與人脈管理
-
-支援手機拍照同步至收件匣（`00inbox/cards/`）或直接匯入電腦圖片，自動以 `pages/02領域___人脈名片___<姓名>.md` 命名空間建頁、歸檔影像至 `assets/cards/`，並內附 Logseq Queries 總覽頁。
-
-- **觸發指令範例**：
-  - `處理收件匣名片`
-  - `匯入名片 ~/Downloads/card_front.heic ~/Downloads/card_back.heic`
-  - `匯入名片 ~/Downloads/名片資料夾/`
-  - `記錄再次見面：今天和王大明開會討論專案進度`
-- **初始化資產**：將 [`skills/logseq-import-card/assets/00人脈名片總覽.md`](./skills/logseq-import-card/assets/00人脈名片總覽.md) 複製為 `pages/02領域___人脈名片___00人脈名片總覽.md`，將 [`Card Template.md`](./skills/logseq-import-card/assets/Card%20Template.md) 複製為 `pages/Templates___Card.md`。
-- **詳細說明**：見 [`skills/logseq-import-card/README.md`](./skills/logseq-import-card/README.md)。
+```bash
+python3 skills/logseq-import-card/scripts/prepare_cards.py --inbox
+python3 skills/logseq-import-card/scripts/find_existing_cards.py --graph "MyGraph" --name "王大明"
+python3 skills/logseq-import-card/scripts/write_card.py --graph "MyGraph" --mode create --data /tmp/card.json --dry-run
+```
+對話指令：`處理收件匣名片`、`匯入名片 ~/Downloads/card_front.heic`、`記錄再次見面：今天和王大明開會`。詳見 [`skills/logseq-import-card/README.md`](./skills/logseq-import-card/README.md)。
 
 ### 3. `logseq-wikilink-expander` — 雙向連結詞條擴充器
+對話指令：`解釋 某頁面名稱`、`展開雙向連結 某頁面名稱`。
 
-掃描目標頁面或 Journal 中的所有 `[[雙向連結]]`（自動忽略區塊參照 `((uuid))`、日期連結與附件連結），排除 Graph 內已存在的同名頁面與命名空間頁面後，自動判斷實體類別並套用對應 Logseq 範本建立原子頁面至 `pages/`。
+### 4. `logseq-daily-review` — 每日收件匣靈感彙整
+```bash
+python3 skills/logseq-daily-review/scripts/process_inbox.py --graph "MyGraph" --date 2026-12-23 --dry-run
+```
+另附選用 Apple 捷徑 [`shortcuts/靈感.shortcut`](./shortcuts/%E9%9D%88%E6%84%9F.shortcut)（語音聽寫＋Gemini 2.5 Flash 校對存入 `00inbox/`）。
 
-- **觸發指令範例**：
-  - `解釋 @pages/某篇筆記.md`
-  - `解釋 某篇筆記`
-  - `expand wikilinks in journals/2026_12_23.md`
+### 5. `logseq-review` — 日／週／月週期閉環復盤
+```bash
+./skills/logseq-review/scripts/gemini-reflection.sh --graph "MyGraph" daily --dry-run
+./skills/logseq-review/scripts/gemini-reflection.sh --graph "MyGraph" weekly
+./skills/logseq-review/scripts/gemini-reflection.sh --graph "MyGraph" monthly
+```
+對話指令：`復盤今日` / `復盤本週` / `復盤本月`。
 
-### 4. `logseq-daily-review` — 每日收件匣靈感彙整（v1.6）
+### 6. `write-in-my-voice` — 個人風格寫作與差距審計
+對話指令：`初始化個人寫作基準`、`幫我寫社群短文：...`、`幫我把這件事寫入今天日誌`、`這是定稿，幫我回寫風格憲法`。
 
-掃描 Graph 收件匣（`00inbox/`）與選用的當日 Journal `#inbox` 區塊，自動對齊《我的寫作風格憲法》產出 Logseq 大綱版 2–4 句白話短段彙整至 `pages/01專案___DailySummaries___YYYY-MM-DD_Daily_Synthesis.md`，並將 `00inbox/` 原始筆記安全封存至 `00inbox/_archive/YYYY-MM/`，支援同日多次增量追加。
+### 7. `logseq-thinking-diagrams` — 四大視覺思考 Excalidraw 繪圖引擎
+```bash
+logseq show --graph "MyGraph" --page "某篇筆記" > /tmp/outline.md
+python3 skills/logseq-thinking-diagrams/scripts/mindmap_engine.py /tmp/outline.md -o /tmp/主題.mindmap.excalidraw --strict
+logseq upsert asset --graph "MyGraph" --path /tmp/主題.mindmap.excalidraw --target-page "某篇筆記"
+```
 
-- **觸發指令範例**：`彙整今日` / `整理今日靈感` / `daily review` / `彙整 2026-12-01`
-- **選用 Apple 捷徑（iOS / iPadOS / macOS）**：[`shortcuts/靈感.shortcut`](./shortcuts/%E9%9D%88%E6%84%9F.shortcut)（匯入時填入你的 Gemini API Key 並選擇 Graph 的 `00inbox/` 資料夾）。
-- **獨立 CLI 腳本**：
-  ```bash
-  python3 skills/logseq-daily-review/scripts/process_inbox.py --graph "/path/to/your/graph" --date 2026-12-01 --include-journal --dry-run
-  ```
-
-### 5. `logseq-review` — 日／週／月週期閉環復盤（v3.2）
-
-結合 Graph 近期異動頁面與 Journal、前 3 期復盤頁面、個人寫作風格憲法與選用的 Google Calendar / Tasks，產出 3 分鐘可讀完的 Logseq 大綱復盤頁面（`[[Review/YYYY-MM-DD]]`、`[[Review/Weekly/YYYY-Www]]`、`[[Review/Monthly/YYYY-MM]]`）；執行日復盤時自動先串接 `logseq-daily-review`。
-
-- **觸發指令範例**：`復盤今日` / `復盤本週` / `復盤本月`
-- **內建範本與總覽**：位於 [`skills/logseq-review/assets/`](./skills/logseq-review/assets/)（含 `Daily-Review.md`、`Weekly-Review.md`、`Monthly-Review.md` 與 `Review-Queries.md`）。
-- **選用整合（Google Calendar & Tasks）**：
-  ```bash
-  python3 -m venv skills/logseq-review/scripts/.venv
-  skills/logseq-review/scripts/.venv/bin/pip install -r skills/logseq-review/scripts/requirements.txt
-  skills/logseq-review/scripts/.venv/bin/python skills/logseq-review/scripts/fetch_google_data.py --reauth
-  ```
-
-### 6. `write-in-my-voice` — 個人風格寫作、差距審計與演化（v1.1）
-
-以 `pages/02領域___AboutMe___Judgment___我的寫作風格憲法.md` 為單一真理來源，透過「草擬初稿 → 6 項自我差距審計 → 徹底改寫二稿」產出去 AI 味文章：
-- **模式 A｜對外社群短文（預設，250–500 字）**：涉敏感爭議自動提醒風險並去識別化。
-- **模式 B｜對內個人日誌（實名留痕）**：自動偵測 `logseq/config.edn` 日期格式，以 Tab 縮排大綱寫入 `journals/YYYY_MM_DD.md` 對應區塊。
-- **模式 C｜長文、公開信或專欄（800 字以上）**
-- **模式 D｜定稿差距回寫**：貼回親手改過的定稿，自動升級《我的寫作風格憲法》規則與版本！
-
-### 7. `logseq-thinking-diagrams` — 四大視覺思考 Excalidraw 繪圖引擎（v1.1）
-
-四顆零依賴 Python 3 排版引擎直接產出標準 `.excalidraw` 至 Logseq 內建 `/Draw` 資料夾 `draws/`（亦支援 `standard`、`animated` 與 `obsidian` 模式），於任何 Logseq 頁面貼上 `[[draws/<主題>.<type>.excalidraw]]` 即可頁內開啟、縮放與雙擊編輯，且可直接讀取含 `key:: value` 屬性的 Logseq 頁面作為大綱來源！
-
-- **四大引擎**：心智圖（`mindmap_engine.py`）、概念圖（`conceptmap_engine.py`）、流程圖／泳道圖（`flowchart_engine.py`）、系統思考圖／因果迴路圖（`systems_map_engine.py`）。
-- **觸發指令範例**：
-  - `幫我把 @pages/某篇讀書筆記.md 畫成心智圖`
-  - `繪製概念圖：概念圖如何促進有意義的學習？`
-  - `把這份 SOP 畫成跨部門泳道流程圖`
-  - `幫我用系統思考圖（因果迴路圖）剖析這個反覆發生的問題`
-
-### 8. `logseq-automations` — 排程自動服務總控（v1.0）
-
-以 `pages/automations.md`（在 Logseq 內直接開啟 `[[automations]]` 編輯！）作為單一設定來源，統一管理 **本機端 Antigravity Automations** 或 **遠端 Linux 伺服器（crontab）**。
-
-- **觸發指令範例**：`初始化自動服務` / `啟用自動服務` / `查看自動服務狀態` / `修改 每日復盤 時間為 21:30` / `停用自動服務` / `重啟自動服務`。
+### 8. `logseq-automations` — 排程自動服務總控
+對話指令：`初始化自動服務`、`啟用自動服務`、`查看自動服務狀態`、`修改 每日復盤 時間為 21:30`。
 
 ---
 
-## 客製化與建議 Logseq Graph 結構 (Customization)
+## 強型別 Schema 與 DB 架構規劃 (Schema & Layout)
 
-本倉庫遵循 **Logseq 標準目錄 + PARA 命名空間（`___` 編碼）+ 統一小寫 kebab-case 頁面屬性** 慣例（亦可透過環境變數 `LOGSEQ_GRAPH` 彈性調整）：
+在 Logseq 2.0.4 中，資料以 **`db.sqlite`** 儲存並由 **Schema Tags ＋ 頁面階層** 組織（不再需要 `___` 檔名編碼）：
 
 ```text
-YourGraph/
-├── agent.md                                                  # LLM-Wiki 運作規則與目錄權限規格
-├── logseq/
-│   └── config.edn                                            # Logseq Graph 設定（建議設 ISO 日期與 :hidden）
-├── journals/                                                 # 每日 Journal（YYYY_MM_DD.md，write-in-my-voice 模式 B 寫入目標）
-├── pages/                                                    # 所有非日記頁面（命名空間 / 以 ___ 編碼）
-│   ├── automations.md                                        # 選用：自動化排程總控頁（[[automations]]）
-│   ├── 01專案___DailySummaries___YYYY-MM-DD_Daily_Synthesis.md # logseq-daily-review 輸出
-│   ├── 02領域___AboutMe___Context___我的簡歷.md               # 選用：個人脈絡與專名詞表
-│   ├── 02領域___AboutMe___Context___我的個性.md               # 選用：性格優勢與互動偏好
-│   ├── 02領域___AboutMe___Judgment___我的寫作風格憲法.md       # 選用：三技能共用語氣基準
-│   ├── 02領域___AboutMe___Judgment___我的決策原則.md           # 選用：目標函數與溝通界線
-│   ├── 02領域___人脈名片___00人脈名片總覽.md                   # 人脈名片 Queries 總覽頁
-│   ├── 02領域___人脈名片___<姓名>.md                          # logseq-import-card 輸出
-│   ├── 03資料___raw___<素材>.md                               # 原始素材（LLM-Wiki 唯讀）
-│   ├── 03資料___Clippings___<文章>.md                         # 網頁剪藏（LLM-Wiki 唯讀）
-│   ├── wiki___index.md                                       # LLM-Wiki 全域知識地圖（MOC）
-│   ├── wiki___log.md                                         # LLM-Wiki 變更日誌
-│   ├── wiki___概念___<詞條>.md                                # 概念條目
-│   ├── wiki___綜合___<主題>.md                                # 跨主題綜合條目
-│   ├── Review___YYYY-MM-DD.md                                # logseq-review 日／週／月復盤輸出
-│   ├── Templates___*.md                                      # Logseq 範本頁面（含 template:: 屬性）
-│   ├── Queries___*.md                                        # Logseq Queries 總覽儀表板
-│   └── <原子概念詞彙>.md                                      # logseq-wikilink-expander 輸出
-├── assets/
-│   └── cards/                                                # 名片正反面原圖歸檔（YYYY-MM-DD_姓名_正.jpg）
-├── draws/                                                    # Logseq 原生 Excalidraw 思考圖表（logseq-thinking-diagrams）
-└── 00inbox/                                                  # 外部收件匣（建議加入 :hidden，避免原始語音雜訊進圖譜）
-    ├── cards/                                                # 手機名片拍照收件匣
-    └── _archive/                                             # 自動安全封存區
+Logseq 2.0.4 DB Graph ("MyGraph")
+├── Tag: AboutMe           # 我的寫作風格憲法、我的決策原則、我的簡歷、我的個性
+├── Tag: Contact           # <姓名>（含 18 個強型別屬性與原圖資產，原生 Table View！）
+├── Tag: DailySummary      # DailySummary YYYY-MM-DD（logseq-daily-review 輸出）
+├── Tag: DailyReview       # Review YYYY-MM-DD（logseq-review 日復盤）
+├── Tag: WeeklyReview      # Review Weekly YYYY-Www（logseq-review 週復盤）
+├── Tag: MonthlyReview     # Review Monthly YYYY-MM（logseq-review 月復盤）
+├── Tag: Wiki              # Wiki Index、Wiki Log 與各知識百科條目（Logseq 2.0.4 頁面名不含 `/`）
+├── Tag: Project / Meeting / Event / Clipping / Note / Zettelkasten / Book / Author / Person / Place / Trip
+├── Tag: Rules             # automations（logseq-automations 單一設定來源）
+└── Native Tasks & Assets  # 全部待辦由 `upsert task` 管理；名片圖與 `.excalidraw` 由 `upsert asset` 管理
+
+外部暫存收件匣（本機檔案系統，預設 ~/logseq/00inbox/）
+├── 00inbox/               # Apple 捷徑語音隨記暫存區
+│   ├── cards/             # 手機名片拍照暫存區
+│   └── _archive/          # 彙整／入庫完成後的安全封存區
 ```
 
 ---
 
-## 初學者開箱範本與 Queries (Starter Templates & Queries)
+## Logseq 2.0.4 原生能力與推薦外掛 (Ecosystem & Plugins)
 
-本倉庫在 [`templates/`](./templates/) 目錄中提供 **1 份推薦 `config.edn` 片段**、**22 份原生 Logseq `template::` 範本**與 **11 份開箱即用的 Logseq Queries 總覽頁**（完整取代 Obsidian Bases）：
+### Logseq 2.0.4 已原生內建（無須安裝外掛）
+- **強型別屬性 & Tag Table / Database View**：取代舊版手寫 Datalog 查詢與 Obsidian Bases。
+- **官方 `logseq` CLI & `db-worker-node`**：原生腳本化讀寫、查詢與 `graph backup create` 備份。
+- **REST API + Personal Access Tokens（2.0.4 新增）**：支援 Graph-scoped Token 授權外部服務整合。
+- **RTC 即時同步 & Logseq Publish**：原生跨裝置即時協作與加密發佈。
+- **Markdown Mirror**：選用開啟單向純文字鏡像供 Git 檢視或 `ripgrep` 搜尋。
 
-### 1. 日常記錄與自我覺察
-- [`Daily Note Template.md`](./templates/Daily%20Note%20Template.md) — 每日 Journal 範本（DayInfo、晨間八宮格、習慣 TODO、當日關聯筆記 Query）
-- [`Daily-morning-writing.md`](./templates/Daily-morning-writing.md) / [`Daily-night-writing.md`](./templates/Daily-night-writing.md) — 晨間／晚間三問
-- [`Awareness_覺知筆記.md`](./templates/Awareness_%E8%A6%BA%E7%9F%A5%E7%AD%86%E8%A8%98.md) / [`Reflection_反思筆記.md`](./templates/Reflection_%E5%8F%8D%E6%80%9D%E7%AD%86%E8%A8%98.md) — 一日覺知與結構化深度反思
+### 推薦搭配的 Logseq 2.0 DB 相容外掛
+> [!NOTE]
+> Logseq 2.0 轉向 DB 架構後，部分依賴舊版直接讀寫磁碟檔案的外掛尚未相容 DB Graph；安裝前請在 Logseq 2.0 Marketplace 確認外掛標示支援 **DB Graph**。
 
-### 2. 知識管理、專案、創作與多元學習輸入
-- [`NoteTemplate.md`](./templates/NoteTemplate.md)、[`Zettelkasten.md`](./templates/Zettelkasten.md)、[`spark.md`](./templates/spark.md)、[`Project Template.md`](./templates/Project%20Template.md)、[`Meeting Template.md`](./templates/Meeting%20Template.md)、[`Clipping Template.md`](./templates/Clipping%20Template.md)、[`Quote Template.md`](./templates/Quote%20Template.md)、[`Post Template.md`](./templates/Post%20Template.md)
-- [`templates/Input/`](./templates/Input/)：`Note01-YouTube`、`Note02-網路課程`、`Note03-AI筆記`、`Note04-書籍閱讀`、`Note05-研究論文`
-- 生活興趣：[`Movie Template.md`](./templates/Movie%20Template.md)、[`Podcast Episode Template.md`](./templates/Podcast%20Episode%20Template.md)、[`Recipe Template.md`](./templates/Recipe%20Template.md)、[`Restaurant Template.md`](./templates/Restaurant%20Template.md)
-
-### 3. 開箱即用 Logseq Queries 儀表板（[`templates/Queries/`](./templates/Queries/)）
-- [`Daily.md`](./templates/Queries/Daily.md)、[`Notes.md`](./templates/Queries/Notes.md)、[`Wiki.md`](./templates/Queries/Wiki.md)、[`Projects.md`](./templates/Queries/Projects.md)、[`Clippings.md`](./templates/Queries/Clippings.md)、[`Zettelkasten.md`](./templates/Queries/Zettelkasten.md)、[`Journal.md`](./templates/Queries/Journal.md)、[`People.md`](./templates/Queries/People.md)、[`Backlinks.md`](./templates/Queries/Backlinks.md)、[`Places.md`](./templates/Queries/Places.md)、[`Everything.md`](./templates/Queries/Everything.md)
-
----
-
-## 推薦搭配的 Logseq 外掛程式 (Recommended Logseq Plugins)
-
-可在 Logseq 內建 **Plugins Marketplace** 搜尋以下精確名稱（括號內為 Marketplace Plugin ID）安裝：
-
-| # | Marketplace 精確名稱（Plugin ID） | 推薦用途與說明 |
+| # | 外掛／工具名稱 | 推薦用途與說明 |
 | :---: | :--- | :--- |
-| 01 | **Journals calendar** (`logseq-journals-calendar`) | 側邊欄月曆檢視，點擊日期快速跳轉至對應 `journals/` 日誌，方便搭配 `logseq-review` 復盤工作流。 |
-| 02 | **Agenda** (`logseq-plugin-agenda`) | 強化 Logseq `TODO` / `SCHEDULED` / `DEADLINE` 任務日曆、時間軸與看板管理，與每日復盤待辦相輔相成。 |
-| 03 | **Bullet Threading** (`logseq-plugin-bullet-threading`) | 突顯目前游標所在的大綱階層導引線，讓深層大綱閱讀與編輯更清晰不迷航。 |
-| 04 | **Awesome Styler** (`logseq-awesome-styler`) | 高度可客製的主題與版面微調外掛（字體、行距、配色、寬度），提升長文與表格 Query 閱讀體驗。 |
-| 05 | **Awesome Links** (`logseq-awesome-links`) | 自動美化內部頁面連結與外部網址圖示（Favicon／頁面圖示），讓雙向連結與人脈頁一目了然。 |
-| 06 | **SmartBlocks** (`logseq-smartblocks`) | 擴充 Logseq 原生 `/template` 範本引擎，支援動態日期運算、變數與自動化指令。 |
-| 07 | **Heatmap** (`logseq-heatmap`) / **Habit Tracker** (`logseq-habit-tracker`) | 視覺化呈現每日書寫熱力圖，或追蹤靜心、運動與復盤等日常習慣連續紀錄。 |
-| 08 | **Git** (`logseq-plugin-git`) 或 **GitSeq** (`gitseq`) | 在 Logseq 內直接整合 Git 自動提交與同步備份，讓 AI Agent 協作修改 Graph 更有安全感。 |
-
-> **延伸推薦（選用）**：
-> - **TOC Generator**（`logseq-plugin-tocgen`）：在長篇頁面（如 `wiki/` 百科或會議紀錄）自動產生可折疊目錄樹。
-> - **數位花園公開發佈**：不需安裝客戶端外掛，直接使用 Logseq 內建 **Export public pages** 搭配官方 GitHub Action **`logseq/publish-spa`**（將想公開的頁面加上 `public:: true`），即可將 `wiki/` 發佈為靜態數位花園網站。
-> - **內建免外掛功能**：Logseq 已**原生內建 Excalidraw（`/Draw`）**、**Whiteboards（白板）**、**PDF 標註**與 **Datalog Queries**，皆無須額外裝外掛即可搭配本倉庫 Skills 開箱使用。
+| 01 | **Excalidraw DB** | 在 Logseq 2.0 DB Graph 內直接渲染與編輯 Excalidraw 畫布，搭配本倉庫 `logseq-thinking-diagrams` 產出的 `.excalidraw` 圖表。 |
+| 02 | **Journals calendar** (`logseq-journals-calendar`) | 側邊欄月曆檢視，快速跳轉每日 Journal 搭配復盤流程（確認為 2.0 DB 相容版本）。 |
+| 03 | **Agenda** (`logseq-plugin-agenda`) | 視覺化排程與管理 Logseq 任務日曆與時間軸（確認為 2.0 DB 相容版本）。 |
+| 04 | **Bullet Threading** (`logseq-plugin-bullet-threading`) | 突顯目前游標所在的大綱階層導引線，提升長大綱閱讀體驗。 |
+| 05 | **Awesome Styler** (`logseq-awesome-styler`) / **Awesome Links** (`logseq-awesome-links`) | 微調主題字體、間距與連結圖示美化。 |
 
 ---
 
 ## 推薦搭配的其他 Skills (Recommended Companion Skills)
 
-除了本倉庫收錄的 8 個 Logseq Skills 外，推薦一併安裝以下跨平台通用 Skills，補齊網頁萃取、多格式轉檔、通用圖表與 LLM-Wiki 維運能力：
+除了本倉庫收錄的 8 個 Skills 外，推薦一併安裝以下生態系 Skills：
 
-| # | Skill 名稱 | 功能與搭配 Logseq 情境 |
+| # | Skill 名稱 | 功能與搭配 Logseq 2.0.4 情境 |
 | :---: | :--- | :--- |
-| 01 | **`find-skills`** | 透過對話搜尋與安裝 skills.sh 生態系中的各類 Agent Skills，新手必裝幫手。 |
-| 02 | **`defuddle`** | 從 HTML 網頁精準萃取乾淨的 Markdown 正文，適合整理網頁剪藏素材至 `pages/03資料___Clippings___*.md`。 |
-| 03 | **`markitdown`** | 將 PDF、Word、Excel、PowerPoint 等格式轉換為 Markdown，與 `logseq-file-importer` 相輔相成。 |
-| 04 | **`excalidraw-diagram`** | 繪製通用自由布局、架構圖、時間軸與對比圖（輸出 `.excalidraw` 至 `draws/`），與本倉庫專精四大思考圖表的 `logseq-thinking-diagrams` 互補。 |
-| 05 | **`mermaid-visualizer`** | 將流程、系統架構與時序圖轉化為語法正確的 Mermaid 程式碼塊，可直接貼入 Logseq 頁面（搭配 Logseq Mermaid 外掛或原生預覽）。 |
-| 06 | **`wiki-manager`** | 專為 LLM-Wiki 知識庫打造的維運 Skill，支援來源注入（Ingest）、知識編譯（Compile）與品質巡檢（Lint / Audit），適合維護 `pages/wiki___*.md` 命名空間。 |
+| 01 | **`logseq-cli`**（官方內建） | 執行 `logseq skill install` 即可安裝，提供 Logseq 2.0.4 官方最新 CLI 命令規範與反模式防護，與本倉庫 8 個 Skills 完美互補。 |
+| 02 | **`find-skills`** | 透過對話搜尋與安裝 skills.sh 生態系中的各類 Agent Skills，新手必裝幫手。 |
+| 03 | **`defuddle`** | 從 HTML 網頁精準萃取乾淨的 Markdown 正文，方便透過 `logseq upsert block --blocks-file` 寫入 `Clipping` 頁面。 |
+| 04 | **`markitdown`** | 將 PDF、Word、Excel、PowerPoint 等格式轉換為 Markdown，與 `logseq-file-importer` 相輔相成。 |
+| 05 | **`excalidraw-diagram`** | 繪製通用自由布局、架構圖、時間軸與對比圖，與專精四大思考圖表的 `logseq-thinking-diagrams` 互補。 |
+| 06 | **`mermaid-visualizer`** | 將流程、系統架構與時序圖轉化為語法正確的 Mermaid 程式碼塊，嵌入 Logseq 頁面區塊。 |
+| 07 | **`wiki-manager`** | 專為 LLM-Wiki 知識庫打造的維運 Skill，支援來源注入（Ingest）、知識編譯（Compile）與品質巡檢（Lint / Audit）。 |
 
-> **快速安裝提示**：可直接在 Agent 對話框中請 `find-skills` 協助搜尋安裝，或於終端機執行 `npx skills find <skill-name>` 查詢。
+> **快速安裝提示**：先執行 `logseq skill install`，其餘可直接請 `find-skills` 搜尋安裝或執行 `npx skills find <skill-name>`。
 
 ---
 
 ## 既有使用者升級與版本更新指南 (Upgrading)
 
-1. **安全備份**：更新前先執行一次 Git commit 或確認 Logseq Sync／雲端硬碟已完成同步；若有啟用 `logseq-review` 的 Google 整合，建議將憑證長期存放於 Graph 外並設定環境變數：
+1. **升級前建立 DB 快照備份（5 秒）**：
+   ```bash
+   logseq graph backup create --graph "MyGraph" --name pre-upgrade
+   ```
+   若有啟用 `logseq-review` 的 Google 整合，建議將 OAuth 憑證長期存於專案外：
    ```bash
    export GOOGLE_CREDENTIALS_PATH="$HOME/.config/logseq-review/credentials.json"
    export GOOGLE_TOKEN_PATH="$HOME/.config/logseq-review/token.json"
    ```
-2. **更新 Skills**：
+2. **更新 Skills 與補齊 Schema**：
    ```bash
    npx skills update
-   # 若倉庫新增全新 Skill，補跑：
    npx skills add gavintux/zenlife-logseq
+   logseq skill install
+   python3 templates/bootstrap_zenlife_schema.py --graph "MyGraph" --dry-run
    ```
 3. **驗證升級**：
    ```bash
-   python3 .agents/skills/logseq-daily-review/scripts/process_inbox.py --graph "." --dry-run
-   python3 .agents/skills/logseq-file-importer/scripts/inspect_graph.py --graph "." --format md
+   python3 .agents/skills/logseq-file-importer/scripts/inspect_graph.py --graph "MyGraph" --format md
+   python3 .agents/skills/logseq-daily-review/scripts/process_inbox.py --graph "MyGraph" --dry-run
    ```
 
 ---
@@ -423,19 +304,20 @@ YourGraph/
 
 ```text
 ├── skills/
-│   ├── logseq-automations/          # 排程自動服務總控（pages/automations.md，支援本機 Antigravity 與遠端 Linux）
-│   ├── logseq-daily-review/         # 每日收件匣與 Journal #inbox 靈感彙整
-│   ├── logseq-file-importer/        # 多格式外部檔案轉檔匯入（含 --logseq 大綱轉換與 Graph 動態盤點）
-│   ├── logseq-import-card/          # 名片照片辨識與人脈管理（含 Datalog Queries 總覽）
-│   ├── logseq-review/               # 日／週／月週期閉環復盤
-│   ├── logseq-thinking-diagrams/    # 四大視覺思考 Excalidraw 繪圖引擎（預設輸出至 Logseq draws/）
-│   ├── logseq-wikilink-expander/    # 雙向連結詞條與空白頁面擴充
-│   └── write-in-my-voice/           # 個人風格寫作、差距審計與定稿回寫演化
+│   ├── logseq-automations/          # 排程自動服務總控（DB automations 頁 + 每日 graph backup）
+│   ├── logseq-daily-review/         # 每日收件匣與 DB Inbox 靈感彙整（upsert page/block/task）
+│   ├── logseq-file-importer/        # 多格式外部檔案轉檔匯入（動態查 DB Schema + --blocks-file）
+│   ├── logseq-import-card/          # 名片辨識與 Contact 強型別 CRM（upsert page/asset/task）
+│   ├── logseq-review/               # 日／週／月週期閉環復盤（list page/task + upsert block）
+│   ├── logseq-thinking-diagrams/    # 四大視覺思考 Excalidraw 繪圖引擎（upsert asset 附掛 DB）
+│   ├── logseq-wikilink-expander/    # 雙向連結詞條與空白頁面擴充（DB 防重 + Schema Tag）
+│   └── write-in-my-voice/           # 個人風格寫作、差距審計與今日 Journal 直寫
 ├── shortcuts/                       # 選用 Apple 捷徑（語音聽寫收集靈感至 00inbox/）
-└── templates/                       # 初學者開箱範本、config.edn 建議片段與 11 份 Logseq Queries
-    ├── logseq-config-snippet.edn    # 推薦 logseq/config.edn 設定片段
-    ├── Input/                       # 多元學習輸入範本（YouTube、課程、AI、書籍、論文）
-    └── Queries/                     # 11 份開箱即用的 Logseq Queries 儀表板
+└── templates/                       # Logseq 2.0.4 強型別 Schema、一鍵初始化腳本、區塊範本與 CLI 查詢
+    ├── zenlife-schema.json          # 43 個強型別屬性與 27 個 Schema Tags 聲明檔
+    ├── bootstrap_zenlife_schema.py  # 一鍵透過 `logseq` CLI 初始化全套 Schema 與 wiki/
+    ├── cli-queries.edn              # 推薦 ~/logseq/cli.edn 自訂 Datascript 查詢
+    └── blocks/                      # 乾淨的 2 空格階層區塊範本（供 --blocks-file 使用）
 ```
 
 ---
@@ -448,7 +330,7 @@ YourGraph/
 
 ## 📮 聯絡與贊助 (Support)
 
-如果您喜歡這組 Logseq Skills，歡迎透過以下方式聯繫作者或給予支持：
+如果您喜歡這組 Logseq 2.0 Skills，歡迎透過以下方式聯繫作者或給予支持：
 
 * **作者**: Linkc
 * **個人網站**: [Linkc Portal](https://gavintux.github.io/yi/)

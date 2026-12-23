@@ -25,7 +25,7 @@
     "agentapi",
     "new-conversation",
     "--",
-    "在 /path/to/YourGraph 工作區中，讀取並遵循 .agents/skills/logseq-review/SKILL.md，執行今日日誌模式復盤並產出或更新今日復盤頁面。"
+    "在目標工作區中，讀取並遵循 .agents/skills/logseq-review/SKILL.md，針對 Logseq 2.0.4 DB Graph `MyGraph` 執行今日日誌模式復盤並透過 `logseq` CLI 寫入頁面 `Review YYYY-MM-DD`。"
   ],
   "restart_policy": "always",
   "display_name": "每日復盤",
@@ -38,7 +38,7 @@
 }
 ```
 
-> 實際寫入時，請將 `/path/to/YourGraph` 與 `Asia/Taipei` 替換為 `pages/automations.md`（或當前工作區）中的真實絕對路徑與 IANA 時區。
+> 實際寫入時，請將 `/path/to/YourGraph`、`MyGraph` 與 `Asia/Taipei` 替換為 DB 內 `automations` 頁面（`logseq show --page "automations"`）中的真實路徑、Graph 名稱與 IANA 時區。
 
 ### 自包含 Prompt 撰寫原則
 - 每次排程預設開啟全新對話（無前次記憶），Prompt 應明確寫出：
@@ -54,27 +54,27 @@
 ### 1. 啟用（`啟用` / `start`）
 1. 檢查目標 `<sidecar-id>` 是否已有 `sidecar.json`：
    - 若不存在：依上述範本建立 `sidecar.json`。
-   - 若已存在：讀取既有檔案，依 `pages/automations.md` 更新 `args`（時間與 Prompt）、`display_name`、`description`，並完整保留既有 `agent_permissions`。
+   - 若已存在：讀取既有檔案，依 DB `automations` 頁面 更新 `args`（時間與 Prompt）、`display_name`、`description`，並完整保留既有 `agent_permissions`。
 2. 寫入檔案前，先簡短向使用者宣告正在建立／更新 `<display_name>` 自動服務。
 3. 完成後列出所有服務的精確 **`display_name`** 與 `<sidecar-id>`，引導使用者開啟 `[Open Automations Dashboard](sidecar://dashboard)` 啟用開關，並詢問是否要在當前對話先做一次測試執行以確認並補齊 `agent_permissions`。
 
 ### 2. 修改（`修改` / `modify`）
-1. 確保 `pages/automations.md` 已同步更新。
+1. 確保 DB `automations` 頁面 已同步更新。
 2. 讀取既有 `~/.gemini/config/sidecars/<sidecar-id>/sidecar.json`，僅更新有變動的欄位（排程時間、`display_name`、`description`、Prompt），保留既有 `agent_permissions`。
 3. 提醒使用者於 `[Open Automations Dashboard](sidecar://dashboard)` 確認新排程已載入。
 
 ### 3. 停用（`停用` / `stop`）
-1. 確認是否同步將 `pages/automations.md` 對應列改為 `停用`。
+1. 確認是否同步將 DB `automations` 頁面 對應列改為 `停用`。
 2. 明確列出欲停用的 **`display_name`**，請使用者於 `[Open Automations Dashboard](sidecar://dashboard)` 關閉開關（嚴禁擅自改寫 `user_config.json`）。
 3. 若使用者**額外明確要求徹底移除本機設定檔**，經二次確認後才移除或封存對應的 `sidecar.json`。
 
 ### 4. 重啟（`重啟` / `restart`）
-1. 依 `pages/automations.md` 重新對齊並驗證所有目標 `sidecar.json`（檢查 JSON 格式、`CRON_TZ`、`restart_policy: "always"`、`args` 結構）。
+1. 依 DB `automations` 頁面 重新對齊並驗證所有目標 `sidecar.json`（檢查 JSON 格式、`CRON_TZ`、`restart_policy: "always"`、`args` 結構）。
 2. 回報驗證結果，並引導使用者在 `[Open Automations Dashboard](sidecar://dashboard)` 重新開關該自動服務，或點選 **Run Now** 立即測試一次。
 
 ### 5. 查看狀態與交付驗證（`狀態` / `status`）
-1. 檢查 `~/.gemini/config/sidecars/<prefix>-*/sidecar.json` 與 `pages/automations.md` 是否一致（比對時間、名稱、是否缺檔）。
+1. 檢查 `~/.gemini/config/sidecars/<prefix>-*/sidecar.json` 與 DB `automations` 頁面 是否一致（比對時間、名稱、是否缺檔）。
 2. 若使用者回報排程未如期產出，依以下順序排查：
-   - **預期產出新鮮度**：檢查 `pages/`（如 `01專案___DailySummaries___*.md`、`Review___*.md`、`02領域___人脈名片___*.md`、`wiki___*.md`）與 `journals/` 最新檔案時間。
+   - **預期產出新鮮度**：執行 `logseq list page --graph "<graph_name>" --limit 15 --sort updated-at --order desc` 或 `logseq graph backup list --graph "<graph_name>"` 驗證最新寫入紀錄。
    - **Dashboard Runs 與 Transcript**：檢查 `<appDataDir>/sidecar_data/<sidecar-id>/events/`，確認是否成功觸發對話或遇到未核准權限自動拒絕。
    - **Scheduler Logs**：檢查 `<appDataDir>/sidecar_data/<sidecar-id>/logs/sidecar.log`（或手動觸發產生的 `<timestamp>_manual.log`）。

@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
-"""Prepare business card images and companion notes for logseq-import-card.
+"""Prepare business card images and companion notes for logseq-import-card (Logseq 2.0.4).
 
 Supports two input modes:
-1. Inbox mode (--inbox): scans <graph>/00inbox/cards/ for mobile-captured images
-   and optional companion Markdown/text notes (supporting both Logseq
-   `![alt](../assets/...)` Markdown embeds and `![[...]]` embeds).
+1. Inbox mode (--inbox): scans external inbox folder (default ~/logseq/00inbox/cards/
+   or $ZENLIFE_INBOX_DIR/cards) for mobile-captured images and companion notes.
 2. Explicit path mode: accepts one or more image files or directories on desktop.
 
 Outputs structured JSON describing each item, its photo date (from EXIF/metadata
 or mtime), readable preview image path (auto-converting HEIC/TIFF to JPEG in a
-staging directory via macOS `sips` without modifying originals), and any
-companion context notes.
+staging directory via macOS `sips` without modifying originals), and companion notes.
 """
 
 from __future__ import annotations
@@ -34,26 +32,22 @@ DEFAULT_STAGING_DIR = Path("/tmp/logseq_card_staging")
 
 
 def extract_date_from_filename(name: str) -> str | None:
-    """Extract YYYY-MM-DD if present in filename (e.g. 2026-12-05_card.jpg or 20261205)."""
     m = re.search(r"(20\d{2})[-_.](\d{2})[-_.](\d{2})", name)
     if m:
-        y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
         try:
-            return dt.date(y, mo, d).isoformat()
+            return dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3))).isoformat()
         except ValueError:
             pass
     m2 = re.search(r"(?<!\d)(20\d{2})(\d{2})(\d{2})(?!\d)", name)
     if m2:
-        y, mo, d = int(m2.group(1)), int(m2.group(2)), int(m2.group(3))
         try:
-            return dt.date(y, mo, d).isoformat()
+            return dt.date(int(m2.group(1)), int(m2.group(2)), int(m2.group(3))).isoformat()
         except ValueError:
             pass
     return None
 
 
 def get_photo_date(path: Path) -> tuple[str, str]:
-    """Return (YYYY-MM-DD, source) from EXIF/Spotlight metadata, filename, or mtime."""
     if sys.platform == "darwin" and shutil.which("mdls"):
         try:
             proc = subprocess.run(
@@ -78,11 +72,6 @@ def get_photo_date(path: Path) -> tuple[str, str]:
 
 
 def prepare_readable_image(src: Path, staging_dir: Path) -> tuple[Path, bool, str | None]:
-    """Return (readable_path, converted, warning).
-
-    Never modifies `src`. Converts HEIC/HEIF/TIFF to JPEG in `staging_dir` so
-    vision models and Logseq can inspect/display them cleanly.
-    """
     ext = src.suffix.lower()
     if ext not in CONVERT_EXTS:
         return src, False, None
@@ -94,20 +83,7 @@ def prepare_readable_image(src: Path, staging_dir: Path) -> tuple[Path, bool, st
     if shutil.which("sips"):
         try:
             proc = subprocess.run(
-                [
-                    "sips",
-                    "-s",
-                    "format",
-                    "jpeg",
-                    "-s",
-                    "formatOptions",
-                    "88",
-                    "-Z",
-                    "2048",
-                    str(src),
-                    "--out",
-                    str(out_path),
-                ],
+                ["sips", "-s", "format", "jpeg", "-s", "formatOptions", "88", "-Z", "2048", str(src), "--out", str(out_path)],
                 capture_output=True,
                 text=True,
                 timeout=30,
@@ -121,45 +97,20 @@ def prepare_readable_image(src: Path, staging_dir: Path) -> tuple[Path, bool, st
     return src, False, f"Cannot convert {ext} without macOS sips; reading original file."
 
 
-def resolve_graph_embed(embed_target: str, graph: Path, note_dir: Path) -> Path | None:
-    """Resolve a Logseq ![alt](../assets/...) or ![[image]] link inside the graph."""
-    clean = embed_target.split("|", 1)[0].strip().strip("<>")
-    candidates = [
-        note_dir / clean,
-        graph / clean,
-        graph / clean.lstrip("./"),
-        graph / "assets" / clean,
-        graph / "assets" / "cards" / clean,
-        graph / "00inbox" / "cards" / clean,
-    ]
-    for cand in candidates:
-        if cand.is_file():
-            return cand.resolve()
-
-    target_name = Path(clean).name
-    for search_root in (graph / "00inbox", graph / "assets"):
-        if search_root.is_dir():
-            for p in search_root.rglob(target_name):
-                if p.is_file():
-                    return p.resolve()
-    return None
-
-
-def parse_companion_note(note_path: Path, graph: Path | None) -> dict[str, Any]:
-    """Read a companion .md/.txt note and extract embedded image references."""
+def parse_companion_note(note_path: Path) -> dict[str, Any]:
     text = note_path.read_text(encoding="utf-8", errors="replace").strip()
     md_embeds = re.findall(r"!\[[^\]]*\]\(([^)\s]+)", text)
     wiki_embeds = re.findall(r"!\[\[([^\]]+)\]\]", text)
     resolved_images: list[str] = []
-    if graph:
-        for emb in md_embeds + wiki_embeds:
-            if emb.startswith(("http://", "https://", "data:")):
-                continue
-            resolved = resolve_graph_embed(emb, graph, note_path.parent)
-            if resolved and resolved.suffix.lower() in IMAGE_EXTS:
-                s = str(resolved)
-                if s not in resolved_images:
-                    resolved_images.append(s)
+    for emb in md_embeds + wiki_embeds:
+        if emb.startswith(("http://", "https://", "data:")):
+            continue
+        clean = emb.split("|", 1)[0].strip().strip("<>")
+        cand = (note_path.parent / clean).resolve()
+        if cand.is_file() and cand.suffix.lower() in IMAGE_EXTS:
+            s = str(cand)
+            if s not in resolved_images:
+                resolved_images.append(s)
     return {
         "note_path": str(note_path.resolve()),
         "note_name": note_path.name,
@@ -169,7 +120,6 @@ def parse_companion_note(note_path: Path, graph: Path | None) -> dict[str, Any]:
 
 
 def collect_images_from_paths(paths: list[str], recursive: bool) -> tuple[list[Path], list[Path], list[str]]:
-    """Collect image files and companion notes from user-specified paths."""
     images: list[Path] = []
     notes: list[Path] = []
     warnings: list[str] = []
@@ -190,9 +140,7 @@ def collect_images_from_paths(paths: list[str], recursive: bool) -> tuple[list[P
         elif p.is_dir():
             iterator = p.rglob("*") if recursive else p.iterdir()
             for child in sorted(iterator):
-                if not child.is_file():
-                    continue
-                if child.name.startswith(".") or child.name.startswith("~$"):
+                if not child.is_file() or child.name.startswith(".") or child.name.startswith("~$"):
                     continue
                 if "_archive" in child.parts:
                     continue
@@ -225,38 +173,25 @@ def build_image_entry(img: Path, staging_dir: Path, source_origin: str) -> dict[
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Prepare business card images for Logseq import.")
+    default_inbox_base = os.getenv("ZENLIFE_INBOX_DIR", str(Path.home() / "logseq" / "00inbox"))
+    parser = argparse.ArgumentParser(description="Prepare business card images for Logseq 2.0.4 import.")
     parser.add_argument("paths", nargs="*", help="Image files or folders to import.")
-    parser.add_argument("--graph", "--vault", dest="graph", default="", help="Path to the Logseq graph.")
+    parser.add_argument("--inbox", action="store_true", help="Scan external inbox cards folder.")
     parser.add_argument(
-        "--inbox",
-        action="store_true",
-        help="Scan <graph>/00inbox/cards/ for mobile-captured cards.",
-    )
-    parser.add_argument(
-        "--inbox-rel",
-        default="00inbox/cards",
-        help="Relative inbox folder inside graph (default: 00inbox/cards).",
+        "--inbox-dir",
+        default=os.path.join(default_inbox_base, "cards"),
+        help="External cards inbox folder (default: ~/logseq/00inbox/cards).",
     )
     parser.add_argument("-r", "--recursive", action="store_true", help="Recursively scan directories.")
-    parser.add_argument(
-        "--staging-dir",
-        default=str(DEFAULT_STAGING_DIR),
-        help="Directory for HEIC/TIFF preview JPEGs.",
-    )
+    parser.add_argument("--staging-dir", default=str(DEFAULT_STAGING_DIR), help="Directory for HEIC/TIFF preview JPEGs.")
     args = parser.parse_args()
 
-    graph = Path(os.path.expanduser(args.graph)).resolve() if args.graph else None
     staging_dir = Path(os.path.expanduser(args.staging_dir))
-
     target_paths = list(args.paths)
     source_origin = "desktop"
 
     if args.inbox:
-        if not graph:
-            print(json.dumps({"error": "--graph is required when using --inbox"}, ensure_ascii=False))
-            return 2
-        inbox_dir = graph / args.inbox_rel
+        inbox_dir = Path(os.path.expanduser(args.inbox_dir)).resolve()
         if not inbox_dir.exists():
             print(
                 json.dumps(
@@ -280,7 +215,7 @@ def main() -> int:
         return 2
 
     images, notes, warnings = collect_images_from_paths(target_paths, args.recursive)
-    parsed_notes = [parse_companion_note(n, graph) for n in notes]
+    parsed_notes = [parse_companion_note(n) for n in notes]
 
     seen_images = {str(p.resolve()) for p in images}
     for note in parsed_notes:
@@ -306,15 +241,20 @@ def main() -> int:
         if matched_notes:
             entry["matched_notes"] = matched_notes
 
-    result = {
-        "source_origin": source_origin,
-        "count_images": len(image_entries),
-        "count_notes": len(parsed_notes),
-        "images": image_entries,
-        "companion_notes": parsed_notes,
-        "warnings": warnings,
-    }
-    print(json.dumps(result, ensure_ascii=False, indent=2))
+    print(
+        json.dumps(
+            {
+                "source_origin": source_origin,
+                "count_images": len(image_entries),
+                "count_notes": len(parsed_notes),
+                "images": image_entries,
+                "companion_notes": parsed_notes,
+                "warnings": warnings,
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
     return 0
 
 

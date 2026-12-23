@@ -1,0 +1,164 @@
+{
+  "version": "2.0.4",
+  "description": "zenLife for Logseq 2.0.4 DB Graph — 強型別屬性與標籤 Schema 定義（透過 bootstrap_zenlife_schema.py 一鍵匯入）",
+  "properties": [
+    { "name": "categories", "type": "default", "cardinality": "many" },
+    { "name": "type", "type": "default", "cardinality": "many" },
+    { "name": "status", "type": "default", "cardinality": "one" },
+    { "name": "source-type", "type": "default", "cardinality": "one" },
+    { "name": "source", "type": "url", "cardinality": "one" },
+    { "name": "sources", "type": "default", "cardinality": "many" },
+    { "name": "url", "type": "url", "cardinality": "one" },
+    { "name": "website", "type": "url", "cardinality": "one" },
+    { "name": "topics", "type": "default", "cardinality": "many" },
+    { "name": "related", "type": "default", "cardinality": "many" },
+    { "name": "created-date", "type": "date", "cardinality": "one" },
+    { "name": "updated-date", "type": "date", "cardinality": "one" },
+    { "name": "published", "type": "date", "cardinality": "one" },
+    { "name": "start-date", "type": "date", "cardinality": "one" },
+    { "name": "end-date", "type": "date", "cardinality": "one" },
+    { "name": "first-met", "type": "date", "cardinality": "one" },
+    { "name": "last-met", "type": "date", "cardinality": "one" },
+    { "name": "met-dates", "type": "date", "cardinality": "many" },
+    { "name": "met-context", "type": "default", "cardinality": "one" },
+    { "name": "org", "type": "default", "cardinality": "many" },
+    { "name": "department", "type": "default", "cardinality": "one" },
+    { "name": "job-title", "type": "default", "cardinality": "one" },
+    { "name": "mobile", "type": "default", "cardinality": "one" },
+    { "name": "phone", "type": "default", "cardinality": "one" },
+    { "name": "email", "type": "default", "cardinality": "one" },
+    { "name": "line-id", "type": "default", "cardinality": "one" },
+    { "name": "loc", "type": "default", "cardinality": "many" },
+    { "name": "address", "type": "default", "cardinality": "one" },
+    { "name": "coordinates", "type": "default", "cardinality": "one" },
+    { "name": "introduced-by", "type": "default", "cardinality": "many" },
+    { "name": "people", "type": "default", "cardinality": "many" },
+    { "name": "author", "type": "default", "cardinality": "many" },
+    { "name": "speaker", "type": "default", "cardinality": "many" },
+    { "name": "mood", "type": "default", "cardinality": "one" },
+    { "name": "rating", "type": "number", "cardinality": "one" },
+    { "name": "review-period", "type": "default", "cardinality": "one" },
+    { "name": "processed-notes-count", "type": "number", "cardinality": "one" },
+    { "name": "run-count", "type": "number", "cardinality": "one" },
+    { "name": "year", "type": "number", "cardinality": "one" },
+    { "name": "isbn", "type": "default", "cardinality": "one" },
+    { "name": "pages-count", "type": "number", "cardinality": "one" },
+    { "name": "genre", "type": "default", "cardinality": "many" },
+    { "name": "birthday", "type": "date", "cardinality": "one" }
+  ],
+  "tags": [
+    {
+      "name": "Contact",
+      "properties": [
+        "type", "org", "department", "job-title",
+        "mobile", "phone", "email", "line-id", "website",
+        "loc", "address", "topics", "introduced-by",
+        "first-met", "last-met", "met-dates", "met-context", "related"
+      ]
+    },
+    {
+      "name": "DailySummary",
+      "properties": ["created-date", "updated-date", "processed-notes-count", "run-count", "topics"]
+    },
+    {
+      "name": "DailyReview",
+      "properties": ["created-date", "review-period", "status", "mood", "rating"]
+    },
+    {
+      "name": "WeeklyReview",
+      "properties": ["created-date", "review-period", "status"]
+    },
+    {
+      "name": "MonthlyReview",
+      "properties": ["created-date", "review-period", "status"]
+    },
+    {
+      "name": "Wiki",
+      "properties": ["status", "topics", "sources", "created-date", "updated-date"]
+    },
+    {
+      "name": "Note",
+      "properties": ["status", "source-type", "source", "author", "topics", "created-date"]
+    },
+    {
+      "name": "Zettelkasten",
+      "properties": ["status", "topics", "source", "created-date"]
+    },
+    {
+      "name": "Spark",
+      "properties": ["status", "created-date", "topics"]
+    },
+    {
+      "name": "Inbox",
+      "properties": ["created-date"]
+    },
+    {
+      "name": "Project",
+      "properties": ["type", "org", "status", "start-date", "end-date", "year", "url"]
+    },
+    {
+      "name": "Meeting",
+      "properties": ["type", "created-date", "org", "loc", "people", "topics"]
+    },
+    {
+      "name": "Event",
+      "properties": ["type", "start-date", "end-date", "loc", "speaker", "topics"]
+    },
+    {
+      "name": "Clipping",
+      "properties": ["author", "source", "source-type", "published", "created-date", "topics"]
+    },
+    {
+      "name": "Book",
+      "properties": ["author", "genre", "year", "isbn", "pages-count", "rating", "topics", "status"]
+    },
+    {
+      "name": "Author",
+      "properties": ["topics"]
+    },
+    {
+      "name": "Person",
+      "properties": ["org", "birthday", "topics"]
+    },
+    {
+      "name": "Trip",
+      "properties": ["start-date", "end-date", "loc", "coordinates"]
+    },
+    {
+      "name": "Attraction",
+      "properties": ["loc", "coordinates", "rating"]
+    },
+    {
+      "name": "Place",
+      "properties": ["type", "loc", "address", "coordinates", "rating"]
+    },
+    {
+      "name": "Movie",
+      "properties": ["genre", "year", "rating", "topics"]
+    },
+    {
+      "name": "Podcast",
+      "properties": ["author", "url", "published", "rating", "topics"]
+    },
+    {
+      "name": "Recipe",
+      "properties": ["type", "rating", "url"]
+    },
+    {
+      "name": "Post",
+      "properties": ["status", "published", "url", "topics"]
+    },
+    {
+      "name": "Quote",
+      "properties": ["author", "source", "topics"]
+    },
+    {
+      "name": "AboutMe",
+      "properties": ["created-date", "updated-date"]
+    },
+    {
+      "name": "Rules",
+      "properties": ["status", "created-date", "updated-date"]
+    }
+  ]
+}

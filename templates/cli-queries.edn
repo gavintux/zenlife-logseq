@@ -1,0 +1,39 @@
+;; ============================================================================
+;; zenLife for Logseq 2.0.4 — 建議 ~/logseq/cli.edn 自訂查詢片段
+;; 將 :custom-queries 合併至你的 ~/logseq/cli.edn，即可透過
+;;   logseq query --graph <MyGraph> --name <query-name>
+;; 快速呼叫常用查詢（可搭配 logseq query list 查看所有可用查詢）。
+;; ============================================================================
+{:custom-queries
+ {:recent-updated
+  {:query [:find (pull ?p [:db/id :block/title :block/name :block/updated-at])
+           :in $ ?since
+           :where
+           [?p :block/name]
+           [?p :block/updated-at ?u]
+           [(<= ?since ?u)]]
+   :inputs [:-7d]}
+
+  :inbox-blocks
+  {:query [:find (pull ?b [:db/id :block/uuid :block/title :block/updated-at {:block/page [:block/title]}])
+           :where
+           [?t :block/title "Inbox"]
+           [?b :block/tags ?t]]}
+
+  :contacts-all
+  {:query [:find (pull ?p [*])
+           :where
+           [?t :block/title "Contact"]
+           [?p :block/tags ?t]]}
+
+  :wiki-all
+  {:query [:find (pull ?p [:db/id :block/title :block/updated-at])
+           :where
+           [?t :block/title "Wiki"]
+           [?p :block/tags ?t]]}
+
+  :reviews-recent
+  {:query [:find (pull ?p [:db/id :block/title :block/updated-at])
+           :where
+           [?t :block/title "DailyReview"]
+           [?p :block/tags ?t]]}}}

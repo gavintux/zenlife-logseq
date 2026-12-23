@@ -116,10 +116,11 @@ def clean_markdown(text: str) -> str:
 
 
 def markdown_to_logseq_outliner(md_text: str) -> str:
-    """Convert standard document Markdown into clean Tab-indented Logseq Outliner blocks.
+    """Convert standard document Markdown into clean 2-space indented Markdown block tree
+    compatible with `logseq upsert block --blocks-file`.
 
-    - Headings (`#`..`######`) establish block nesting levels (`- # ...`, `\t- ## ...`).
-    - Lists become child blocks under the active heading level.
+    - Headings (`#`..`######`) establish block nesting levels (`- # ...`, `  - ## ...`).
+    - Lists become child blocks under the active heading level (checkbox markers stripped cleanly).
     - Markdown tables and fenced code blocks stay intact as single multiline blocks.
     - Preserves all factual content faithfully without summarizing or rewriting.
     """
@@ -143,7 +144,7 @@ def markdown_to_logseq_outliner(md_text: str) -> str:
         # Fenced code block: keep together inside one block
         if stripped.startswith("```"):
             depth = content_depth()
-            indent = "\t" * depth
+            indent = "  " * depth
             fence_lines = [stripped]
             i += 1
             while i < n:
@@ -164,7 +165,7 @@ def markdown_to_logseq_outliner(md_text: str) -> str:
             while heading_stack and heading_stack[-1] >= lvl:
                 heading_stack.pop()
             depth = len(heading_stack)
-            indent = "\t" * depth
+            indent = "  " * depth
             out.append(f"{indent}- {stripped}")
             heading_stack.append(lvl)
             i += 1
@@ -173,7 +174,7 @@ def markdown_to_logseq_outliner(md_text: str) -> str:
         # Markdown table block: keep contiguous pipe lines together in one block
         if stripped.startswith("|") and i + 1 < n and re.match(r"^\|[\s:\-|]+\|$", lines[i + 1].strip()):
             depth = content_depth()
-            indent = "\t" * depth
+            indent = "  " * depth
             table_lines = [stripped]
             i += 1
             while i < n and lines[i].strip().startswith("|"):
@@ -190,22 +191,20 @@ def markdown_to_logseq_outliner(md_text: str) -> str:
             raw_spaces = len(bm.group(1).expandtabs(2))
             extra_depth = raw_spaces // 2
             depth = content_depth() + extra_depth
-            indent = "\t" * depth
+            indent = "  " * depth
             text = bm.group(2).strip()
-            text = re.sub(r"^\[\s*\]\s+", "TODO ", text)
-            text = re.sub(r"^\[[xX]\]\s+", "DONE ", text)
             out.append(f"{indent}- {text}")
             i += 1
             continue
 
-        # Horizontal rule -> skip in outliner (Logseq blocks already provide structure)
+        # Horizontal rule -> skip in outliner
         if re.match(r"^([-*_])\1{2,}$", stripped):
             i += 1
             continue
 
         # Regular paragraph / blockquote / numbered item
         depth = content_depth()
-        indent = "\t" * depth
+        indent = "  " * depth
         out.append(f"{indent}- {stripped}")
         i += 1
 

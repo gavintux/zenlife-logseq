@@ -1,309 +1,187 @@
 #!/usr/bin/env python3
 """
-Dynamic Logseq Graph Inspector for logseq-file-importer.
+Dynamic Logseq 2.0.4 DB Graph Inspector for logseq-file-importer.
 
-Scans ANY Logseq Markdown Graph to discover:
-1. `logseq/config.edn` settings (journal file-name-format, page-title-format, preferred-workflow, hidden dirs).
-2. Existing Logseq page properties (`key:: value`) aggregated across `pages/` (with usage counts & sample values).
-3. Existing Logseq Templates (blocks defining `template:: <Name>` in `pages/Templates.md` or `pages/Templates___*.md`).
-4. Namespace taxonomy decoded from `pages/` filenames (`___` -> `/`), highlighting PARA namespaces (`01專案/`, `02領域/`, `03資料/`, `wiki/`).
-5. Style guides / rules files (`agent.md`, `AGENTS.md`, `pages/*屬性*指南*.md`, `pages/*Style*Guide*.md`).
+Queries ANY Logseq 2.0.4 DB Graph via official `logseq` CLI to discover:
+1. Graph metadata (`logseq graph info`)
+2. Existing Typed Properties (`logseq list property --with-type --include-built-in`)
+3. Existing Schema Tags & their bound properties (`logseq list tag --with-properties`)
+4. Page namespace hierarchy (`logseq list page --limit 200`)
 
-Pure Python stdlib — zero third-party dependencies so the skill is 100% portable and shareable.
+Pure Python stdlib — zero third-party dependencies.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import re
+import os
+import shutil
+import subprocess
 import sys
-from collections import Counter
 from pathlib import Path
 from typing import Any
 
-RESERVED_OR_SYSTEM_PROPS = {
-    "template",
-    "template-including-parent",
-    "collapsed",
-    "id",
-    "heading",
-    "background-color",
-    "logseq.order-list-type",
-    "query-table",
-    "query-sort-by",
-    "query-sort-desc",
-    "query-properties",
-    "public",
-    "exclude-from-graph-view",
-}
 
-SKIP_DIRS = {
-    ".git",
-    ".venv",
-    ".trash",
-    ".agents",
-    "logseq",
-    "node_modules",
-    "__pycache__",
-}
+def find_logseq_bin() -> str:
+    found = shutil.which("logseq")
+    if found:
+        return found
+    cand = Path.home() / ".local" / "bin" / "logseq"
+    if cand.is_file():
+        return str(cand)
+    raise RuntimeError("找不到 `logseq` CLI，請確認已安裝 Logseq 2.0.4 並加入 PATH。")
 
 
-def inspect_config_edn(graph: Path) -> dict[str, Any]:
-    """Extract key settings from logseq/config.edn via lightweight regex."""
-    cfg_path = graph / "logseq" / "config.edn"
-    info: dict[str, Any] = {
-        "exists": cfg_path.is_file(),
-        "journal_file_name_format": "yyyy_MM_dd",
-        "journal_page_title_format": "yyyy-MM-dd",
-        "preferred_workflow": "now",
-        "hidden": [],
-    }
-    if not cfg_path.is_file():
-        return info
-
-    text = cfg_path.read_text(encoding="utf-8", errors="replace")
-    m_fn = re.search(r':journal/file-name-format\s+"([^"]+)"', text)
-    if m_fn:
-        info["journal_file_name_format"] = m_fn.group(1).strip()
-    m_pt = re.search(r':journal/page-title-format\s+"([^"]+)"', text)
-    if m_pt:
-        info["journal_page_title_format"] = m_pt.group(1).strip()
-    m_wf = re.search(r':preferred-workflow\s+:([A-Za-z0-9_\-]+)', text)
-    if m_wf:
-        info["preferred_workflow"] = m_wf.group(1).strip()
-    m_hid = re.search(r":hidden\s+\[([^\]]*)\]", text)
-    if m_hid:
-        info["hidden"] = re.findall(r'"([^"]+)"', m_hid.group(1))
-    return info
+def run_logseq_json(logseq_bin: str, args: list[str], root_dir: str = "") -> Any:
+    cmd = [logseq_bin]
+    if root_dir:
+        cmd.extend(["--root-dir", root_dir])
+    cmd.extend([*args, "-o", "json"])
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+    stdout = proc.stdout.strip()
+    if proc.returncode != 0:
+        raise RuntimeError(f"logseq CLI failed ({proc.returncode}): {stdout or proc.stderr.strip()}")
+    if not stdout:
+        return {}
+    try:
+        return json.loads(stdout)
+    except json.JSONDecodeError:
+        for line in reversed(stdout.splitlines()):
+            s = line.strip()
+            if s.startswith(("{", "[")):
+                try:
+                    return json.loads(s)
+                except json.JSONDecodeError:
+                    pass
+        return {}
 
 
-def parse_top_page_properties(text: str) -> dict[str, str]:
-    """Extract top-of-page `key:: value` properties from a Logseq page."""
-    props: dict[str, str] = {}
-    for line in text.splitlines():
-        stripped = line.strip()
-        if not stripped:
-            if props:
-                break
-            continue
-        m = re.match(r"^([A-Za-z0-9_\-\u4e00-\u9fff]+)::\s*(.*)$", stripped)
-        if not m:
-            break
-        key = m.group(1).strip().lower()
-        props[key] = m.group(2).strip()
-    return props
+def unwrap_list(payload: Any) -> list[dict[str, Any]]:
+    if isinstance(payload, list):
+        return [x for x in payload if isinstance(x, dict)]
+    if isinstance(payload, dict):
+        for k in ("data", "items", "pages", "tags", "properties", "nodes", "result"):
+            v = payload.get(k)
+            if isinstance(v, list):
+                return [x for x in v if isinstance(x, dict)]
+            if isinstance(v, dict):
+                for sk in ("items", "pages", "tags", "properties", "nodes", "rows"):
+                    if isinstance(v.get(sk), list):
+                        return [x for x in v[sk] if isinstance(x, dict)]
+    return []
 
 
-def inspect_properties_and_namespaces(graph: Path) -> tuple[dict[str, Any], dict[str, list[str]], list[str]]:
-    """Scan pages/ for property statistics, namespace hierarchy, and known categories."""
-    pages_dir = graph / "pages"
-    prop_counts: Counter[str] = Counter()
-    prop_samples: dict[str, str] = {}
-    namespaces: dict[str, set[str]] = {}
-    categories_found: set[str] = set()
-
-    if not pages_dir.is_dir():
-        return {"user_properties": {}}, {}, []
-
-    for md in sorted(pages_dir.glob("*.md")):
-        stem = md.stem
-        parts = stem.split("___")
-        if len(parts) >= 2:
-            top = parts[0]
-            namespaces.setdefault(top, set())
+def extract_namespaces(pages: list[dict[str, Any]]) -> dict[str, list[str]]:
+    ns: dict[str, set[str]] = {}
+    for p in pages:
+        title = str(p.get("title") or p.get("name") or "").strip()
+        if "/" in title:
+            parts = title.split("/")
+            ns.setdefault(parts[0], set())
             if len(parts) >= 3:
-                namespaces[top].add(parts[1])
-
-        try:
-            text = md.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-
-        props = parse_top_page_properties(text)
-        for k, v in props.items():
-            if k in RESERVED_OR_SYSTEM_PROPS:
-                continue
-            prop_counts[k] += 1
-            if v and k not in prop_samples:
-                prop_samples[k] = v[:60]
-            if k == "categories" and v:
-                for cat in re.findall(r"\[\[([^\]]+)\]\]", v):
-                    categories_found.add(cat)
-
-    user_props = {
-        k: {"count": prop_counts[k], "sample": prop_samples.get(k, "")}
-        for k in sorted(prop_counts.keys())
-    }
-    ns_sorted = {k: sorted(v) for k, v in sorted(namespaces.items())}
-    return {"user_properties": user_props}, ns_sorted, sorted(categories_found)
-
-
-def inspect_templates(graph: Path) -> list[dict[str, Any]]:
-    """Find Logseq templates defined via `template:: <Name>` inside pages/."""
-    pages_dir = graph / "pages"
-    if not pages_dir.is_dir():
-        return []
-
-    templates: list[dict[str, Any]] = []
-    for md in sorted(pages_dir.glob("*.md")):
-        try:
-            text = md.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        if "template::" not in text:
-            continue
-
-        lines = text.splitlines()
-        for idx, line in enumerate(lines):
-            m = re.match(r"^\s*template::\s*(.+)$", line)
-            if not m:
-                continue
-            tpl_name = m.group(1).strip()
-            # Scan subsequent indented lines for property keys inside this template block
-            prop_keys: list[str] = []
-            cats: list[str] = []
-            for sub in lines[idx + 1 : idx + 45]:
-                if re.match(r"^- ", sub):
-                    break
-                pm = re.match(r"^\s*(?:-\s+)?([A-Za-z0-9_\-\u4e00-\u9fff]+)::\s*(.*)$", sub)
-                if pm:
-                    pk = pm.group(1).strip().lower()
-                    pv = pm.group(2).strip()
-                    if pk not in RESERVED_OR_SYSTEM_PROPS and pk not in prop_keys:
-                        prop_keys.append(pk)
-                    if pk == "categories" and pv:
-                        cats.extend(re.findall(r"\[\[([^\]]+)\]\]", pv))
-            templates.append(
-                {
-                    "name": tpl_name,
-                    "path": md.relative_to(graph).as_posix(),
-                    "categories": cats,
-                    "properties": prop_keys,
-                }
-            )
-    return templates
-
-
-def find_style_guides(graph: Path) -> list[str]:
-    """Find graph property/tag style guides or agent rules files."""
-    guides: list[str] = []
-    patterns = (
-        "*屬性*指南*.md",
-        "*標籤*指南*.md",
-        "*Style*Guide*.md",
-        "*style*guide*.md",
-        "agent.md",
-        "AGENTS.md",
-    )
-    seen: set[str] = set()
-    for pat in patterns:
-        for p in graph.rglob(pat):
-            if any(part in SKIP_DIRS or part.startswith(".") for part in p.relative_to(graph).parts):
-                continue
-            rel = p.relative_to(graph).as_posix()
-            if rel not in seen:
-                seen.add(rel)
-                guides.append(rel)
-    return sorted(guides)
+                ns[parts[0]].add(parts[1])
+    return {k: sorted(v) for k, v in sorted(ns.items())}
 
 
 def format_markdown(report: dict[str, Any]) -> str:
-    lines = [f"# Logseq Graph Inspection Report: `{report['graph_root']}`", ""]
+    lines = [f"# Logseq 2.0.4 DB Graph Inspection Report: `{report['graph']}`", ""]
 
-    cfg = report["config"]
-    lines.append("## 0. Logseq Config (`logseq/config.edn`)")
-    if cfg["exists"]:
-        lines.append(f"- **Journal 檔名格式**：`{cfg['journal_file_name_format']}`")
-        lines.append(f"- **Journal 標題格式**：`{cfg['journal_page_title_format']}`")
-        lines.append(f"- **任務模式**：`{cfg['preferred_workflow']}`")
-        if cfg["hidden"]:
-            lines.append("- **隱藏目錄 (`:hidden`)**：" + ", ".join(f"`{h}`" for h in cfg["hidden"]))
+    lines.append("## 1. Graph Metadata (`logseq graph info`)")
+    info = report.get("graph_info") or {}
+    if isinstance(info, dict) and info:
+        for k, v in list(info.items())[:12]:
+            lines.append(f"- **{k}**: `{v}`")
     else:
-        lines.append("- *(未偵測到 `logseq/config.edn`，採用 Logseq 預設值 `yyyy_MM_dd`)*")
+        lines.append("- *(無法讀取 graph info)*")
     lines.append("")
 
-    lines.append("## 1. Style Guides / Rules Files")
-    if report["style_guides"]:
-        for g in report["style_guides"]:
-            lines.append(f"- `{g}`")
-    else:
-        lines.append("- *(未偵測到屬性規範檔，請以既有頁面屬性與範本為準)*")
-    lines.append("")
-
-    lines.append("## 2. Existing Graph Page Properties (`key:: value` across `pages/`)")
-    props = report["properties"]["user_properties"]
+    props = report.get("properties", [])
+    lines.append(f"## 2. Existing Typed Properties ({len(props)} user properties)")
     if props:
-        lines.append("| Property Key | Usage Count | Sample Value |")
-        lines.append("| :--- | :---: | :--- |")
-        for k, meta in props.items():
-            sample = str(meta.get("sample") or "").replace("|", "\\|")
-            lines.append(f"| `{k}` | {meta['count']} | {sample} |")
+        lines.append("| Name | Type | Cardinality | Ident |")
+        lines.append("| :--- | :--- | :--- | :--- |")
+        for p in props[:80]:
+            lines.append(f"| `{p['title']}` | `{p['type']}` | `{p['cardinality']}` | `{p['ident']}` |")
     else:
-        lines.append("- *(尚無既有頁面屬性)*")
+        lines.append("- *(尚無自訂屬性；可執行 `templates/bootstrap_zenlife_schema.py` 一鍵初始化)*")
     lines.append("")
 
-    lines.append("## 3. Existing Categories (`categories::`)")
-    if report["categories"]:
-        lines.append(", ".join(f"`[[{c}]]`" for c in report["categories"]))
+    tags = report.get("tags", [])
+    lines.append(f"## 3. Existing Schema Tags ({len(tags)} tags)")
+    if tags:
+        lines.append("| Tag Name | Bound Properties |")
+        lines.append("| :--- | :--- |")
+        for t in tags[:80]:
+            p_str = ", ".join(f"`{x}`" for x in t["properties"]) if t["properties"] else "*(無綁定屬性)*"
+            lines.append(f"| `{t['title']}` | {p_str} |")
     else:
-        lines.append("*(尚無分類屬性紀錄)*")
+        lines.append("- *(尚無自訂標籤；可執行 `templates/bootstrap_zenlife_schema.py` 一鍵初始化)*")
     lines.append("")
 
-    lines.append("## 4. Namespace Taxonomy (`pages/` decoded `___` -> `/`)")
-    if report["namespaces"]:
-        for top, subs in report["namespaces"].items():
-            if subs:
-                sub_str = ", ".join(f"`{s}`" for s in subs[:25])
-                if len(subs) > 25:
-                    sub_str += f" ... (+{len(subs) - 25})"
-                lines.append(f"- `{top}/`: {sub_str}")
-            else:
-                lines.append(f"- `{top}/`")
+    lines.append("## 4. Page Namespace Hierarchy")
+    namespaces = report.get("namespaces", {})
+    if namespaces:
+        for top, subs in namespaces.items():
+            sub_str = ", ".join(f"`{s}`" for s in subs[:20]) if subs else ""
+            lines.append(f"- `{top}/`" + (f": {sub_str}" if sub_str else ""))
     else:
-        lines.append("- *(尚無命名空間頁面；將依需要建立如 `01專案/`、`02領域/`)*")
-    lines.append("")
-
-    lines.append(f"## 5. Existing Logseq Templates ({len(report['templates'])} found)")
-    lines.append("| Template Name | Source File | Categories | Properties |")
-    lines.append("| :--- | :--- | :--- | :--- |")
-    for t in report["templates"]:
-        cat_str = ", ".join(f"[[{c}]]" for c in t["categories"])
-        keys = t["properties"]
-        keys_str = ", ".join(keys[:12]) + (f" *(+{len(keys) - 12} more)*" if len(keys) > 12 else "")
-        lines.append(f"| `{t['name']}` | `{t['path']}` | {cat_str} | {keys_str} |")
+        lines.append("- *(尚無分層命名空間頁面)*")
     lines.append("")
     return "\n".join(lines)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Inspect a Logseq Graph's config.edn, page properties, templates, and namespaces."
-    )
+    parser = argparse.ArgumentParser(description="Inspect a Logseq 2.0.4 DB Graph via official `logseq` CLI.")
     parser.add_argument(
         "--graph",
-        "--vault",
-        dest="graph",
-        default=".",
-        help="Path to the Logseq graph root (default: current directory).",
+        "-g",
+        default=os.getenv("LOGSEQ_GRAPH", ""),
+        required=not os.getenv("LOGSEQ_GRAPH"),
+        help="Logseq 2.0.4 DB Graph name (or LOGSEQ_GRAPH env var).",
     )
+    parser.add_argument("--root-dir", default=os.getenv("LOGSEQ_CLI_ROOT_DIR", ""), help="Optional Logseq CLI root dir.")
     parser.add_argument("--format", choices=("md", "json"), default="md", help="Output format (default: md).")
     args = parser.parse_args()
 
-    graph = Path(args.graph).expanduser().resolve()
-    if not graph.is_dir():
-        print(f"Error: 找不到 Graph 目錄：{graph}", file=sys.stderr)
-        return 1
+    logseq_bin = find_logseq_bin()
 
-    props, namespaces, categories = inspect_properties_and_namespaces(graph)
+    graph_info = run_logseq_json(logseq_bin, ["graph", "info", "--graph", args.graph], args.root_dir)
+    raw_props = unwrap_list(
+        run_logseq_json(logseq_bin, ["list", "property", "--graph", args.graph, "--with-type"], args.root_dir)
+    )
+    raw_tags = unwrap_list(
+        run_logseq_json(logseq_bin, ["list", "tag", "--graph", args.graph, "--with-properties"], args.root_dir)
+    )
+    raw_pages = unwrap_list(
+        run_logseq_json(logseq_bin, ["list", "page", "--graph", args.graph, "--limit", "200"], args.root_dir)
+    )
+
+    props = [
+        {
+            "title": str(p.get("title") or p.get("name") or ""),
+            "type": str(p.get("type") or "default"),
+            "cardinality": str(p.get("cardinality") or "one"),
+            "ident": str(p.get("ident") or ""),
+        }
+        for p in raw_props
+    ]
+    tags = []
+    for t in raw_tags:
+        raw_tp = t.get("properties") or []
+        tp_names = [
+            str(x.get("title") or x.get("name") or x) if isinstance(x, dict) else str(x)
+            for x in (raw_tp if isinstance(raw_tp, list) else [])
+        ]
+        tags.append({"title": str(t.get("title") or t.get("name") or ""), "properties": tp_names})
+
     report = {
-        "graph_root": str(graph),
-        "config": inspect_config_edn(graph),
-        "style_guides": find_style_guides(graph),
+        "graph": args.graph,
+        "graph_info": graph_info,
         "properties": props,
-        "categories": categories,
-        "namespaces": namespaces,
-        "templates": inspect_templates(graph),
+        "tags": tags,
+        "page_count_sampled": len(raw_pages),
+        "namespaces": extract_namespaces(raw_pages),
     }
 
     if args.format == "json":

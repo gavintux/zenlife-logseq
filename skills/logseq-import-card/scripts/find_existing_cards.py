@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Index and search existing business card pages in a Logseq Graph.
+"""Search existing Contact pages in a Logseq 2.0.4 DB Graph via official `logseq` CLI.
 
-Used by logseq-import-card to detect duplicate contacts and trigger
-"re-meeting / card refresh" updates instead of creating duplicate pages.
-Supports Logseq native `key:: value` page properties (kebab-case & snake_case)
-and namespace-encoded filenames (`pages/02領域___人脈名片___<Name>.md`).
-Pure Python stdlib (no third-party dependencies).
+Queries `logseq list node --tags Contact -o json` and matches by page title,
+mobile, phone, email, line-id, or org to prevent duplicate contacts and trigger
+"re-meeting / card refresh" updates.
+Pure Python stdlib — zero third-party dependencies.
 """
 
 from __future__ import annotations
@@ -14,201 +13,146 @@ import argparse
 import json
 import os
 import re
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
-LIST_KEYS = {
-    "categories",
-    "type",
-    "met-dates",
-    "met_dates",
-    "alias",
-    "aliases",
-    "org",
-    "loc",
-    "topics",
-    "introduced-by",
-    "introduced_by",
-    "related",
-    "tags",
-}
+
+def find_logseq_bin() -> str:
+    found = shutil.which("logseq")
+    if found:
+        return found
+    cand = Path.home() / ".local" / "bin" / "logseq"
+    if cand.is_file():
+        return str(cand)
+    raise RuntimeError("找不到 `logseq` CLI，請確認已安裝 Logseq 2.0.4。")
+
+
+def run_logseq_json(logseq_bin: str, args: list[str], root_dir: str = "") -> Any:
+    cmd = [logseq_bin]
+    if root_dir:
+        cmd.extend(["--root-dir", root_dir])
+    cmd.extend([*args, "-o", "json"])
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+    stdout = proc.stdout.strip()
+    if proc.returncode != 0:
+        raise RuntimeError(f"logseq CLI failed ({proc.returncode}): {stdout or proc.stderr.strip()}")
+    if not stdout:
+        return {}
+    try:
+        return json.loads(stdout)
+    except json.JSONDecodeError:
+        for line in reversed(stdout.splitlines()):
+            s = line.strip()
+            if s.startswith(("{", "[")):
+                try:
+                    return json.loads(s)
+                except json.JSONDecodeError:
+                    pass
+        return {}
 
 
 def normalize_digits(value: str) -> str:
     return re.sub(r"\D+", "", value or "")
 
 
-def strip_wikilink(value: str) -> str:
-    s = value.strip().strip('"').strip("'")
-    if s.startswith("[[") and s.endswith("]]"):
-        inner = s[2:-2]
-        return inner.split("|", 1)[0].strip()
-    if s.startswith("#[[") and s.endswith("]]"):
-        return s[3:-2].strip()
-    if s.startswith("#"):
-        return s[1:].strip()
-    return s
-
-
-def split_logseq_list(raw: str) -> list[str]:
-    """Split a Logseq comma-separated property value while respecting [[...]] links."""
-    parts: list[str] = []
-    buf: list[str] = []
-    bracket_depth = 0
-    for ch in raw:
-        if ch == "[":
-            bracket_depth += 1
-            buf.append(ch)
-        elif ch == "]":
-            bracket_depth = max(0, bracket_depth - 1)
-            buf.append(ch)
-        elif ch == "," and bracket_depth == 0:
-            item = "".join(buf).strip()
-            if item:
-                parts.append(item)
-            buf = []
-        else:
-            buf.append(ch)
-    tail = "".join(buf).strip()
-    if tail:
-        parts.append(tail)
-    return parts
-
-
-def parse_logseq_properties(text: str) -> dict[str, Any]:
-    """Parse Logseq top-of-page `key:: value` properties (also tolerates YAML frontmatter)."""
-    lines = text.splitlines()
-    data: dict[str, Any] = {}
-
-    for line in lines:
-        stripped = line.strip()
-        if not stripped:
-            if data:
+def extract_records(payload: Any) -> list[dict[str, Any]]:
+    """Normalize `logseq list node --tags Contact -o json` response across CLI versions."""
+    raw_items: list[Any] = []
+    if isinstance(payload, list):
+        raw_items = payload
+    elif isinstance(payload, dict):
+        for key in ("data", "nodes", "items", "result", "results"):
+            val = payload.get(key)
+            if isinstance(val, list):
+                raw_items = val
                 break
-            continue
-        m = re.match(r"^([A-Za-z0-9_\-\u4e00-\u9fff]+)::\s*(.*)$", stripped)
-        if not m:
-            break
-        key = m.group(1).strip().lower()
-        val = m.group(2).strip()
-        if key in LIST_KEYS:
-            data[key] = split_logseq_list(val) if val else []
-        else:
-            data[key] = val
+            if isinstance(val, dict):
+                for sub_key in ("nodes", "items", "rows"):
+                    if isinstance(val.get(sub_key), list):
+                        raw_items = val[sub_key]
+                        break
+                if raw_items:
+                    break
 
-    return data
-
-
-def as_list(val: Any) -> list[str]:
-    if isinstance(val, list):
-        return [str(x).strip() for x in val if str(x).strip()]
-    if isinstance(val, str) and val.strip():
-        return split_logseq_list(val)
-    return []
-
-
-def get_prop(props: dict[str, Any], *keys: str) -> Any:
-    for k in keys:
-        if k in props and props[k] not in ("", [], None):
-            return props[k]
-    return ""
-
-
-def index_cards(pages_dir: Path, namespace_prefix: str) -> list[dict[str, Any]]:
-    if not pages_dir.is_dir():
-        return []
-
-    prefix = f"{namespace_prefix}___" if namespace_prefix else ""
-    pattern = f"{prefix}*.md" if prefix else "*.md"
     records: list[dict[str, Any]] = []
+    for item in raw_items:
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title") or item.get("name") or item.get("block/title") or "").strip()
+        props = item.get("properties") if isinstance(item.get("properties"), dict) else {}
+        # Flatten any property keys by suffix
+        flat: dict[str, Any] = {}
+        for k, v in {**item, **props}.items():
+            short = str(k).split("/")[-1].lower()
+            flat[short] = v
 
-    for md in sorted(pages_dir.glob(pattern)):
-        stem = md.stem
-        display_name = stem[len(prefix) :] if prefix and stem.startswith(prefix) else stem
-        if display_name.startswith("00") or "Template" in display_name:
-            continue
-        try:
-            content = md.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        props = parse_logseq_properties(content)
+        display_name = title.split("/")[-1] if "/" in title else title
         records.append(
             {
-                "path": str(md.resolve()),
-                "filename": md.name,
-                "page_name": stem.replace("___", "/"),
+                "id": item.get("id") or item.get("db/id"),
+                "uuid": item.get("uuid") or item.get("block/uuid") or "",
+                "page_name": title,
                 "name": display_name,
-                "aliases": as_list(get_prop(props, "alias", "aliases")),
-                "type": [strip_wikilink(x) for x in as_list(props.get("type"))],
-                "org": [strip_wikilink(x) for x in as_list(props.get("org"))],
-                "department": str(props.get("department") or ""),
-                "job_title": str(get_prop(props, "job-title", "job_title", "title") or ""),
-                "mobile": str(props.get("mobile") or ""),
-                "phone": str(props.get("phone") or ""),
-                "email": str(props.get("email") or ""),
-                "line_id": str(get_prop(props, "line-id", "line_id") or ""),
-                "first_met": strip_wikilink(str(get_prop(props, "first-met", "first_met") or "")),
-                "last": strip_wikilink(str(props.get("last") or "")),
-                "met_dates": [strip_wikilink(x) for x in as_list(get_prop(props, "met-dates", "met_dates"))],
-                "description": str(props.get("description") or ""),
+                "mobile": str(flat.get("mobile") or ""),
+                "phone": str(flat.get("phone") or ""),
+                "email": str(flat.get("email") or ""),
+                "line_id": str(flat.get("line-id") or flat.get("line_id") or ""),
+                "org": flat.get("org") if isinstance(flat.get("org"), list) else ([str(flat["org"])] if flat.get("org") else []),
+                "job_title": str(flat.get("job-title") or flat.get("job_title") or ""),
+                "raw_text": json.dumps(item, ensure_ascii=False),
             }
         )
     return records
 
 
-def match_record(
-    rec: dict[str, Any],
-    name: str,
-    mobile: str,
-    phone: str,
-    email: str,
-    line_id: str,
-    org: str,
-) -> list[str]:
+def match_record(rec: dict[str, Any], name: str, mobile: str, phone: str, email: str, line_id: str, org: str) -> list[str]:
     reasons: list[str] = []
+    raw_lower = rec["raw_text"].lower()
 
     if name:
         q = name.strip().lower()
-        candidates = [rec["name"].lower()] + [a.lower() for a in rec["aliases"]]
         base_name = re.sub(r"\s*[\(（].*?[\)）]\s*$", "", rec["name"]).strip().lower()
-        candidates.append(base_name)
-        if q in candidates:
-            reasons.append("exact_name_or_alias")
-        elif any(q in c or c in q for c in candidates if len(c) >= 2):
-            reasons.append("partial_name")
+        if q in (rec["name"].lower(), base_name, rec["page_name"].lower()):
+            reasons.append("exact_name")
+        elif len(q) >= 2 and (q in rec["name"].lower() or q in raw_lower):
+            reasons.append("partial_name_or_alias")
 
     q_mob = normalize_digits(mobile)
     if q_mob and len(q_mob) >= 7:
-        if q_mob == normalize_digits(rec["mobile"]) or q_mob == normalize_digits(rec["phone"]):
+        if q_mob in normalize_digits(rec["mobile"]) or q_mob in normalize_digits(rec["phone"]) or q_mob in normalize_digits(rec["raw_text"]):
             reasons.append("mobile_match")
 
     q_phone = normalize_digits(phone)
     if q_phone and len(q_phone) >= 7:
-        if q_phone == normalize_digits(rec["phone"]) or q_phone == normalize_digits(rec["mobile"]):
+        if q_phone in normalize_digits(rec["phone"]) or q_phone in normalize_digits(rec["raw_text"]):
             reasons.append("phone_match")
 
-    if email and rec["email"] and email.strip().lower() == rec["email"].strip().lower():
+    if email and email.strip().lower() in raw_lower:
         reasons.append("email_match")
 
-    if line_id and rec["line_id"] and line_id.strip().lower() == rec["line_id"].strip().lower():
+    if line_id and line_id.strip().lower() in raw_lower:
         reasons.append("line_id_match")
 
-    if org and rec["org"]:
-        q_org = strip_wikilink(org).lower()
-        if any(q_org in o.lower() or o.lower() in q_org for o in rec["org"] if o):
-            reasons.append("org_match")
+    if org and org.strip().lower() in raw_lower:
+        reasons.append("org_match")
 
     return reasons
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Search or list existing Logseq business cards.")
-    parser.add_argument("--graph", "--vault", dest="graph", required=True, help="Path to Logseq graph.")
+    parser = argparse.ArgumentParser(description="Search existing Contact pages in Logseq 2.0.4 DB Graph.")
     parser.add_argument(
-        "--namespace",
-        default="02領域___人脈名片",
-        help="Namespace filename prefix inside pages/ (default: 02領域___人脈名片).",
+        "--graph",
+        "-g",
+        default=os.getenv("LOGSEQ_GRAPH", ""),
+        required=not os.getenv("LOGSEQ_GRAPH"),
+        help="Logseq 2.0.4 DB Graph name (or LOGSEQ_GRAPH env var).",
     )
+    parser.add_argument("--root-dir", default=os.getenv("LOGSEQ_CLI_ROOT_DIR", ""), help="Optional Logseq CLI root dir.")
+    parser.add_argument("--tag", default="Contact", help="Contact schema tag name (default: Contact).")
     parser.add_argument("--name", default="", help="Contact name or alias to check.")
     parser.add_argument("--mobile", default="", help="Mobile number to check.")
     parser.add_argument("--phone", default="", help="Landline phone to check.")
@@ -217,34 +161,35 @@ def main() -> int:
     parser.add_argument("--org", default="", help="Organization name to check.")
     args = parser.parse_args()
 
-    graph = Path(os.path.expanduser(args.graph)).resolve()
-    pages_dir = graph / "pages"
-    records = index_cards(pages_dir, args.namespace)
+    logseq_bin = find_logseq_bin()
+    try:
+        payload = run_logseq_json(
+            logseq_bin,
+            ["list", "node", "--graph", args.graph, "--tags", args.tag],
+            root_dir=args.root_dir,
+        )
+    except RuntimeError as exc:
+        # Tag might not exist yet on a fresh graph
+        print(json.dumps({"graph": args.graph, "tag": args.tag, "total_existing": 0, "matches": [], "note": str(exc)}, ensure_ascii=False, indent=2))
+        return 0
 
+    records = extract_records(payload)
     has_query = any([args.name, args.mobile, args.phone, args.email, args.line_id, args.org])
+
     if has_query:
         matches = []
         for rec in records:
             reasons = match_record(rec, args.name, args.mobile, args.phone, args.email, args.line_id, args.org)
             if reasons:
-                item = dict(rec)
-                item["match_reasons"] = reasons
-                matches.append(item)
-        output = {
-            "pages_dir": str(pages_dir),
-            "namespace": args.namespace.replace("___", "/"),
-            "total_existing": len(records),
-            "matches": matches,
-        }
+                cleaned = {k: v for k, v in rec.items() if k != "raw_text"}
+                cleaned["match_reasons"] = reasons
+                matches.append(cleaned)
+        out = {"graph": args.graph, "tag": args.tag, "total_existing": len(records), "matches": matches}
     else:
-        output = {
-            "pages_dir": str(pages_dir),
-            "namespace": args.namespace.replace("___", "/"),
-            "total_existing": len(records),
-            "cards": records,
-        }
+        cleaned_all = [{k: v for k, v in rec.items() if k != "raw_text"} for rec in records]
+        out = {"graph": args.graph, "tag": args.tag, "total_existing": len(records), "cards": cleaned_all}
 
-    print(json.dumps(output, ensure_ascii=False, indent=2))
+    print(json.dumps(out, ensure_ascii=False, indent=2))
     return 0
 
 

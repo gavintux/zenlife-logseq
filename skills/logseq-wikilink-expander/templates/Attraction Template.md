@@ -1,11 +1,4 @@
-categories:: [[Trips]]
-start::
-end::
-loc::
-coordinates::
-tags:: #attraction
-
-- ## 景點亮點與造訪心得
-	-
-- ## 交通與實用 Tips
-	-
+- ## 景點亮點與實地感受
+  -
+- ## 交通與造訪 Tips
+  -

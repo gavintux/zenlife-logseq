@@ -1,59 +1,27 @@
-# 手機拍照匯入名片工作流（情境 01 操作指南）
+# 手機拍照匯入名片工作流（Logseq 2.0.4 DB Graph 操作指南）
 
-本指南說明搭配 **Logseq Sync / iCloud Drive / Syncthing / Git** 的兩種零阻力手機輸入方式。核心理念是「**現場 10 秒快速收件，回電腦交給 AI 一次辨識歸檔**」，避免在社交場合低頭慢慢打字。
-
----
-
-## 方式 A：iOS 捷徑（Shortcuts）一鍵拍名片＋語音記場景（最推薦）
-
-適合使用 **iCloud Drive**（或 iOS「檔案 App」可存取同步資料夾）的 Logseq 使用者。在拿到名片的當下「一鍵開相機 → 拍正反面 → 說一句話 → 自動存進 Graph 的 `00inbox/cards/`」，約 3 分鐘設定完成：
-
-### iOS 捷徑動作清單
-
-建立一個名為 **「收名片到 Logseq」** 的捷徑，依序加入以下步驟：
-
-1. **拍照（正面）**
-   - 動作：`拍照`（1 張，關閉「顯示預覽」可更快，或保留確認清晰度）
-   - 動作：`調整影像大小` → 寬度 `2000`（省同步流量又保持小字極清晰）
-   - 動作：`轉換影像` → 格式 `JPEG`，品質 `85%`
-2. **是否拍反面？**
-   - 動作：`從選單中選擇`，標題「有反面嗎？」：
-     - 選項 1：**拍反面** → `拍照`（1 張）→ `調整影像大小`（寬度 2000）→ `轉換影像`（JPEG 85%）→ 存入變數 `BackPhoto`
-     - 選項 2：**只有單面** → （留空）
-3. **快速語音／文字記場景（選填）**
-   - 動作：`要求輸入`（類型：文字），提示語：`見面場景 / 介紹人 / 分類 / 備註（可直接按鍵盤麥克風語音輸入，留空可略過）`
-   - 存入變數 `ContextText`
-4. **存檔至 Graph 的 `00inbox/cards/`**
-   - 動作：`格式化日期`（目前日期，自訂格式 `yyyy-MM-dd_HHmmss`）→ 存入 `Stamp`
-   - 動作：`儲存檔案`（正面照）→ 關閉「詢問儲存位置」，選擇你的 Logseq Graph 資料夾，子路徑 `00inbox/cards/[Stamp]_front.jpg`
-   - 若有 `BackPhoto`：`儲存檔案` → 子路徑 `00inbox/cards/[Stamp]_back.jpg`
-   - 若有 `ContextText`：`文字` 填入 `ContextText` → `儲存檔案` 命名 `[Stamp].txt` 到 `00inbox/cards/`
-
-### 加上桌面小工具或動作按鈕
-- 把「收名片到 Logseq」捷徑加到 iPhone 主畫面、鎖定畫面小工具，或 iPhone 15 Pro 以上的「動作按鈕」，拿到名片秒開即拍。
+本指南說明搭配 **Logseq 2.0.4 RTC Sync** 或 **iCloud Drive / Syncthing** 的兩種零阻力手機收件方式，核心理念是「**現場 10 秒快速收件，回電腦交給 AI 透過 `logseq` CLI 一次辨識入庫**」。
 
 ---
 
-## 方式 B：Logseq Mobile App 直接拍照記在今日 Journal（免裝捷徑）
+## 方式 A：iOS 捷徑（Shortcuts）一鍵拍名片存至 `00inbox/cards/`（最推薦）
 
-若你使用 **Logseq Sync** 同步手機與電腦：
+若你有透過 iCloud Drive / Syncthing 同步本機收件匣資料夾（預設 `~/logseq/00inbox/cards/`，可設 `ZENLIFE_INBOX_DIR` 自訂）：
 
-1. **開啟 Logseq 手機 App**，在今日 Journal 新增一個區塊，加上標籤 `#inbox/card`。
-2. 點擊工具列「插入圖片／相機」，拍下名片**正面**（與**反面**），Logseq 會自動將照片存至 `assets/` 並於區塊內插入 `![...](../assets/...)`。
-3. 用手機鍵盤麥克風在子區塊口述一句話，例如：
-   > 「今天在產業交流會認識，陳經理介紹的，專做空間規劃，分類算廠商服務，下週要寄報價單。」
-4. 同步回電腦後，直接告訴 AI：
-   > **「幫我匯入今日 Journal 裡 `#inbox/card` 的名片」**
-   - 或直接將 `assets/` 中的名片路徑交給 `prepare_cards.py` 處理。
+1. 建立名為 **「收名片到 Logseq」** 的 iOS 捷徑：
+   - **拍正面** → `調整影像大小`（寬度 2000）→ `轉換影像`（JPEG 85%）。
+   - **選單詢問是否拍反面** → 若有則再拍一張並壓縮。
+   - **要求輸入（選填）**：用鍵盤麥克風語音輸入見面場景、介紹人、分類與備註。
+   - **儲存檔案**：以 `yyyy-MM-dd_HHmmss` 命名存入同步的 `00inbox/cards/`（正面 `_front.jpg`、反面 `_back.jpg`、備註 `.txt`）。
+2. 回到電腦後，對 Agent 說 **「處理收件匣名片」**：
+   - `prepare_cards.py --inbox` 自動掃描並讀取 EXIF 日期與語音備註 → AI 多模態辨識 → 預覽確認 → `write_card.py` 呼叫 `logseq upsert page`（Tag `Contact`）＋ `logseq upsert asset` 匯入正反面原圖 → 原收件匣檔自動歸檔至 `00inbox/_archive/cards/YYYY-MM-DD/`。
 
 ---
 
-## 電腦端收件處理指令範例
+## 方式 B：Logseq 2.0 手機 App + RTC Sync 直接拍在今日 Journal
 
-回到電腦後，以下任何說法都能觸發收件匣整理：
-- 「處理收件匣名片」
-- 「匯入剛剛手機拍的名片」
-- 「幫我整理 `00inbox/cards` 裡的名片」
-- 「這批名片都是今天在產業交流會拿到的，幫我匯入」
+若你使用 Logseq 2.0.4 內建 **RTC Sync**：
 
-處理完成並經你確認後，`00inbox/cards/` 的原始收件檔會移至 `00inbox/_archive/cards/YYYY-MM-DD/`，**不會直接刪除**；名片正反面圖則會以統一命名（`YYYY-MM-DD_姓名_正.jpg`）歸檔至 `assets/cards/`。
+1. 開啟 Logseq 2.0 手機 App，在今日 Journal 新增區塊並掛上 `Inbox` 標籤。
+2. 直接拍照插入名片正反面，並在子區塊語音輸入見面場景與備註。
+3. 透過 RTC Sync 即時同步回電腦後，告訴 AI 辨識今日 Journal 的名片並呼叫 `write_card.py` 建立正式的 `Contact` 頁面與強型別屬性。

@@ -1,12 +1,4 @@
-categories:: [[Places]]
-coordinates::
-tags::
-type::
-rating::
-address::
-architect::
-created:: [[{{date}}]]
-last:: [[{{date}}]]
-
-- ## 地點概覽與文化脈絡
-	-
+- ## 地理位置與文化歷史脈絡
+  -
+- ## 代表風貌與備註
+  -
