@@ -4,7 +4,7 @@
 >
 > 一套專為 **Logseq（Markdown Graph）** 知識圖譜打造的 AI Agent Skills 與開箱範本／查詢集合，完整適配 Logseq 原生大綱區塊（Tab 縮排 `- `）、頁面屬性（`key:: value`）、命名空間編碼（`pages/A___B.md`）、`TODO`/`DONE` 任務關鍵字、原生 `/Draw` Excalidraw 畫板（`draws/*.excalidraw`）與 Datalog Queries，遵循 [Agent Skills](https://agentskills.io/) 開放標準，相容 Antigravity、Claude Code、Gemini CLI、Cursor 等 AI 工具。
 
-**快速導覽**：[關於 zenLife](#關於-zenlife-about-zenlife) · [Logseq 原生適配亮點](#logseq-原生適配設計亮點) · [新手 5 步驟無痛安裝](#新手-5-步驟無痛安裝與設定-getting-started) · [收錄 8 個 Skills 一覽](#收錄-8-個-skills-一覽-included-skills) · [各 Skill 快速使用指南](#各-skill-快速使用指南-quick-start) · [建議 Graph 結構](#客製化與建議-logseq-graph-結構-customization) · [開箱範本與 Queries](#初學者開箱範本與-queries-starter-templates--queries) · [推薦 Logseq 外掛](#推薦搭配的-logseq-外掛程式-recommended-logseq-plugins) · [升級與更新指南](#既有使用者升級與版本更新指南-upgrading)
+**快速導覽**：[關於 zenLife](#關於-zenlife-about-zenlife) · [Logseq 原生適配亮點](#logseq-原生適配設計亮點) · [新手 5 步驟無痛安裝](#新手-5-步驟無痛安裝與設定-getting-started) · [收錄 8 個 Skills 一覽](#收錄-8-個-skills-一覽-included-skills) · [各 Skill 快速使用指南](#各-skill-快速使用指南-quick-start) · [建議 Graph 結構](#客製化與建議-logseq-graph-結構-customization) · [開箱範本與 Queries](#初學者開箱範本與-queries-starter-templates--queries) · [推薦 Logseq 外掛](#推薦搭配的-logseq-外掛程式-recommended-logseq-plugins) · [推薦延伸 Skills](#推薦搭配的其他-skills-recommended-companion-skills) · [升級與更新指南](#既有使用者升級與版本更新指南-upgrading)
 
 ---
 
@@ -361,19 +361,40 @@ YourGraph/
 
 ## 推薦搭配的 Logseq 外掛程式 (Recommended Logseq Plugins)
 
-可在 Logseq 內建 **Plugins Marketplace** 安裝以下社群外掛強化日常體驗：
+可在 Logseq 內建 **Plugins Marketplace** 搜尋以下精確名稱（括號內為 Marketplace Plugin ID）安裝：
 
-| # | 外掛名稱 | 推薦用途與說明 |
+| # | Marketplace 精確名稱（Plugin ID） | 推薦用途與說明 |
 | :---: | :--- | :--- |
-| 01 | **Journals Calendar** | 側邊欄月曆檢視，點擊日期快速跳轉至對應 `journals/` 日誌，方便搭配復盤工作流。 |
-| 02 | **Agenda** | 強化 Logseq `TODO` / `SCHEDULED` / `DEADLINE` 任務日曆與看板管理，與每日復盤待辦相輔相成。 |
-| 03 | **Bullet Threading** | 突顯目前游標所在的大綱階層路徑，讓深層大綱閱讀與編輯更清晰不迷航。 |
-| 04 | **Awesome Styler / Awesome Links** | 美化介面排版、字體與頁面圖示，提升長文與表格 Query 的閱讀舒適度。 |
-| 05 | **SmartBlocks / Templates Helpers** | 擴充原生 `/template` 動態日期與變數自動化能力。 |
-| 06 | **Heatmap / Habit Tracker** | 視覺化呈現每日書寫、靜心與運動習慣連續紀錄。 |
-| 07 | **Logseq Publish / Git Auto-Sync** | 透過 Git 自動同步 Graph，或將 `wiki/` 公開發佈為個人數位花園網站。 |
+| 01 | **Journals calendar** (`logseq-journals-calendar`) | 側邊欄月曆檢視，點擊日期快速跳轉至對應 `journals/` 日誌，方便搭配 `logseq-review` 復盤工作流。 |
+| 02 | **Agenda** (`logseq-plugin-agenda`) | 強化 Logseq `TODO` / `SCHEDULED` / `DEADLINE` 任務日曆、時間軸與看板管理，與每日復盤待辦相輔相成。 |
+| 03 | **Bullet Threading** (`logseq-plugin-bullet-threading`) | 突顯目前游標所在的大綱階層導引線，讓深層大綱閱讀與編輯更清晰不迷航。 |
+| 04 | **Awesome Styler** (`logseq-awesome-styler`) | 高度可客製的主題與版面微調外掛（字體、行距、配色、寬度），提升長文與表格 Query 閱讀體驗。 |
+| 05 | **Awesome Links** (`logseq-awesome-links`) | 自動美化內部頁面連結與外部網址圖示（Favicon／頁面圖示），讓雙向連結與人脈頁一目了然。 |
+| 06 | **SmartBlocks** (`logseq-smartblocks`) | 擴充 Logseq 原生 `/template` 範本引擎，支援動態日期運算、變數與自動化指令。 |
+| 07 | **Heatmap** (`logseq-heatmap`) / **Habit Tracker** (`logseq-habit-tracker`) | 視覺化呈現每日書寫熱力圖，或追蹤靜心、運動與復盤等日常習慣連續紀錄。 |
+| 08 | **Git** (`logseq-plugin-git`) 或 **GitSeq** (`gitseq`) | 在 Logseq 內直接整合 Git 自動提交與同步備份，讓 AI Agent 協作修改 Graph 更有安全感。 |
 
-> **註**：Logseq 已**原生內建 Excalidraw（`/Draw`）**、**Whiteboards（白板）**、**PDF 標註**與 **Datalog Queries**，這些強大功能皆無須額外裝外掛即可搭配本倉庫 Skills 開箱使用！
+> **延伸推薦（選用）**：
+> - **TOC Generator**（`logseq-plugin-tocgen`）：在長篇頁面（如 `wiki/` 百科或會議紀錄）自動產生可折疊目錄樹。
+> - **數位花園公開發佈**：不需安裝客戶端外掛，直接使用 Logseq 內建 **Export public pages** 搭配官方 GitHub Action **`logseq/publish-spa`**（將想公開的頁面加上 `public:: true`），即可將 `wiki/` 發佈為靜態數位花園網站。
+> - **內建免外掛功能**：Logseq 已**原生內建 Excalidraw（`/Draw`）**、**Whiteboards（白板）**、**PDF 標註**與 **Datalog Queries**，皆無須額外裝外掛即可搭配本倉庫 Skills 開箱使用。
+
+---
+
+## 推薦搭配的其他 Skills (Recommended Companion Skills)
+
+除了本倉庫收錄的 8 個 Logseq Skills 外，推薦一併安裝以下跨平台通用 Skills，補齊網頁萃取、多格式轉檔、通用圖表與 LLM-Wiki 維運能力：
+
+| # | Skill 名稱 | 功能與搭配 Logseq 情境 |
+| :---: | :--- | :--- |
+| 01 | **`find-skills`** | 透過對話搜尋與安裝 skills.sh 生態系中的各類 Agent Skills，新手必裝幫手。 |
+| 02 | **`defuddle`** | 從 HTML 網頁精準萃取乾淨的 Markdown 正文，適合整理網頁剪藏素材至 `pages/03資料___Clippings___*.md`。 |
+| 03 | **`markitdown`** | 將 PDF、Word、Excel、PowerPoint 等格式轉換為 Markdown，與 `logseq-file-importer` 相輔相成。 |
+| 04 | **`excalidraw-diagram`** | 繪製通用自由布局、架構圖、時間軸與對比圖（輸出 `.excalidraw` 至 `draws/`），與本倉庫專精四大思考圖表的 `logseq-thinking-diagrams` 互補。 |
+| 05 | **`mermaid-visualizer`** | 將流程、系統架構與時序圖轉化為語法正確的 Mermaid 程式碼塊，可直接貼入 Logseq 頁面（搭配 Logseq Mermaid 外掛或原生預覽）。 |
+| 06 | **`wiki-manager`** | 專為 LLM-Wiki 知識庫打造的維運 Skill，支援來源注入（Ingest）、知識編譯（Compile）與品質巡檢（Lint / Audit），適合維護 `pages/wiki___*.md` 命名空間。 |
+
+> **快速安裝提示**：可直接在 Agent 對話框中請 `find-skills` 協助搜尋安裝，或於終端機執行 `npx skills find <skill-name>` 查詢。
 
 ---
 
@@ -434,4 +455,3 @@ YourGraph/
 * **Blog**: [Linkc's Blog](https://2blog.ilc.edu.tw/linkc/)
 
 <a href="https://www.buymeacoffee.com/gavintux" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
-# zenlife-logseq
