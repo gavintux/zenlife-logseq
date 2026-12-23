@@ -1,0 +1,137 @@
+---
+name: logseq-daily-review
+description: Scan a Logseq graph inbox folder (00inbox/) and optional journal #inbox/#inbox/spark blocks to synthesize daily fleeting notes and voice transcripts into a structured Logseq namespace page (pages/01專案___DailySummaries___YYYY-MM-DD_Daily_Synthesis.md) with proper-noun calibration, semantic synthesis, SOP candidate tagging, 1-3 high-leverage TODO actions, incremental same-day appending, and safe archiving. 掃描 Logseq Graph 暫存收件匣（00inbox/）與選用 Journal 中的 #inbox 區塊，自動彙整指定日期（或當日）的碎片靈感與語音隨記，進行專名校準、語意分析、SOP 候選標註與關聯提煉，以 Logseq 原生屬性與大綱格式產出結構化靈感彙整並安全歸檔，支援同日多次增量追加與歷史日期補彙整。當使用者輸入「彙整今日」「整理今日靈感」「整理收件匣」「daily review」時啟用。
+version: 1.6.0
+triggers:
+  - 彙整今日
+  - 整理今日靈感
+  - daily review
+  - 整理收件匣
+  - 彙整 [YYYY-MM-DD]
+  - 整理 [昨天/前天/指定日期]
+---
+
+# 每日靈感彙整 Skill (Logseq Daily Review)
+
+當使用者輸入觸發語句或由 `logseq-review` Skill／排程喚醒時，依序執行下列標準作業流程（SOP）。
+
+## 環境與預設路徑 (Environment & Defaults)
+
+- **Logseq Graph 根目錄 (`<graph_root>`)**：動態偵測當前工作目錄，或依使用者指定／環境變數 `LOGSEQ_GRAPH` 為準。
+- **收件匣來源（雙來源支援）**：
+  1. **外部收件匣目錄**：預設 `<graph_root>/00inbox/`（存放 Apple 捷徑語音隨記與外部快速筆記；建議於 `logseq/config.edn` 的 `:hidden` 加入 `"00inbox"` 避免原始語音雜訊污染圖譜）。
+  2. **Journal 隨記區塊（選用）**：若當日 Journal（`journals/YYYY_MM_DD.md` 或依 `logseq/config.edn` `:journal/file-name-format` 決定）內含有 `#inbox` 或 `#inbox/spark` 標記之區塊，亦一併納入彙整（不刪除原 Journal 區塊，僅於彙整頁以連結引用）。
+- **彙整輸出頁面**：`pages/01專案___DailySummaries___{target_date}_Daily_Synthesis.md`（在 Logseq 內顯示為命名空間頁面 `[[01專案/DailySummaries/{target_date}_Daily_Synthesis]]`）。
+- **選用個人脈絡與風格檔**：若 Graph 內存在個人背景／專名詞表（`pages/02領域___AboutMe___Context___我的簡歷.md`）、個人寫作風格憲法（`pages/02領域___AboutMe___Judgment___我的寫作風格憲法.md`）或屬性規範檔（`agent.md`、`pages/*Style*Guide*.md`），自動讀取作為專名校準與白話語氣依據；若無則直接參照 Graph 既有頁面與下方預設白話規範。
+
+## 執行流程 (Workflow)
+
+### 步驟 0：解析目標日期 (Date Resolution)
+1. **判斷目標日期 (`target_date`)**：
+   - 若使用者明確提供日期（如 `彙整 2026-11-20`、`整理昨天`），將其解析為標準格式 `YYYY-MM-DD` 作為 `target_date`。
+   - 若未提供日期或指令為「彙整今日」，`target_date` 預設為系統當前日期。
+2. 設定後續所有流程（篩選、檔名、歸檔路徑）皆以 `target_date` 為基準。
+
+### 步驟 1：掃描與前置檢查 (Scan & Verify)
+1. 掃描外部收件匣根目錄：`00inbox/`（不含 `_archive/` 與子專案資料夾如 `cards/`）。
+2. 同時檢查對應日期的 Journal 檔（如 `journals/2026_12_23.md`）是否含有 `#inbox` 或 `#inbox/spark` 區塊（選用）。
+3. **篩選條件（`00inbox/`）**：
+   - 檔案類型：`.md` 檔案。
+   - 時間範圍：檔名日期、建立日期或最後修改日期符合 `target_date`。
+4. **空值防呆處理**：
+   - 若 `00inbox/` 與當日 Journal 皆無符合 `target_date` 的靈感內容，直接回報：「`{target_date}` 暫存收件匣內無符合條件的靈感筆記」，並立即終止流程，不進行後續寫入或移動操作。
+
+### 步驟 2：專名校準、語意分析與關聯提煉 (Calibration & Semantic Synthesis)
+對讀取到的筆記（特別是語音轉寫筆記）進行精準整理前，若 Graph 內存在 `pages/02領域___AboutMe___Judgment___我的寫作風格憲法.md`，先讀取並套用「對內個人日誌模式」與去 AI 味規範：
+1. **專有名詞與人名校準（防語音誤識）**：
+   - 優先參照 Graph 內既有的個人背景／專名詞表與 `pages/` 現有頁面名稱，校準常見人名、專案名與單位名稱。
+   - 若遇陌生人名或專名有語音同音疑義，保留原讀音並加註 `[待核對]`，全篇維持單一寫法，避免同一名詞在同頁出現多個異體字。
+2. **類型分類**：將靈感分類為【專案/任務】、【知識/概念】、【創意/洞見】或【生活雜記】。
+3. **跨筆記脈絡連結**：找出不同筆記間的潛在重疊點、共同關鍵字或衝突處，並連結至 Graph 既有核心概念（實體優先用 `[[雙向連結]]`，不濫建標籤）。
+4. **SOP／原則沉澱標註**：判斷哪些洞察具備「可重複使用」價值（標準化／替代／刪除），標記為 `SOP 候選` 並建議對應既有頁面，方便晚間 `logseq-review` 承接。
+5. **高槓桿下一步（Next Actions）**：嚴格聚焦產出 **1～3 項** 最高槓桿、動詞開頭、可立即執行的行動，使用 Logseq 原生任務關鍵字 `- TODO `（避免製造冗長待辦清單與晚間復盤重工）。
+6. **白話風格對齊（去顧問黑話與過長段落）**：
+   - `## 🧠 深度洞察與關聯矩陣` 的每條核心主題嚴格控制在 **2～4 句白話短段**，先講重點、句號斷句，避免單段超過 150 字的顧問報告長句。
+   - 遵守去 AI 味禁語規範：禁用「賦能、抓手、閉環、蒸餾、微學習節奏、定錨」等管理學／AI 黑話，並避免連續使用「不是……而是…… / 不僅……更……」排比。
+   - 保留完整實名、專名校準與 `[待核對]` 機制不變（本頁為對內個人知識庫，不須去識別化）。
+
+### 步驟 3：生成或增量更新結構化 Logseq 頁面 (Generate or Append Synthesis Page)
+- **存放路徑**：`pages/01專案___DailySummaries___{target_date}_Daily_Synthesis.md`
+- **Logseq 頁面名稱**：`01專案/DailySummaries/{target_date}_Daily_Synthesis`
+- **同日重複執行與多次追加處理（Idempotency & Incremental Merge）**：
+  - **情境 A：該日尚無彙整頁面**
+    直接建立目標頁面，使用下方「完整內容範本（Logseq 原生屬性＋大綱區塊）」寫入第一批（Batch #1）內容。
+  - **情境 B：該日已存在彙整頁面（第二次及以後執行）**
+    1. **嚴禁直接覆蓋**既有頁面，採「增量追加（Append）」方式更新。
+    2. 更新頂部 Logseq 頁面屬性：
+       - `processed-notes-count::`：累加本次處理筆數。
+       - `run-count::`：執行次數 +1。
+       - `updated::`：更新為當前日期 `[[YYYY-MM-DD]]`。
+    3. 在頁面末尾追加 `- ## 🔄 第 N 批補充彙整（HH:mm）` 大綱區塊（N 為累計批次），僅放入本次新增筆記的摘要、補充洞察與行動。
+
+* **完整內容範本（首次建立時使用，Tab 縮排 Logseq Outliner 格式）**：
+```markdown
+categories:: [[Journal]]
+type:: [[Daily Summaries]]
+created:: [[{target_date}]]
+updated:: [[YYYY-MM-DD]]
+description:: {一句話提煉今日靈感主軸}
+tags:: #review/daily, #inbox/processed
+processed-notes-count:: {處理筆記數量}
+run-count:: 1
+
+- # 📅 {target_date} 每日靈感彙整
+- ## 💡 原始筆記摘要（第 1 批 · HH:mm）
+	- | 原筆記來源 | 分類 | 核心摘要（50字內） | 關鍵標籤 |
+	  | :--- | :--- | :--- | :--- |
+	  | 原筆記名稱 | 專案 / 概念 / 洞見 / 雜記 | 簡要提煉（已校準專名） | #標準標籤 |
+- ## 🧠 深度洞察與關聯矩陣
+	- **核心主題提煉**：{整合後的 1~2 個主要議題；每條限 2~4 句白話短段、先講重點、去顧問黑話}
+	- **關聯網絡延伸**：{連結至 Graph 既有 `[[頁面]]` 或 `[[wiki/概念/...]]`}
+	- **SOP／原則沉澱候選**：{值得標準化或寫入既有規則頁的洞見；若無則填「無」}
+- ## 🚀 高槓桿建議行動（限 1~3 項）
+	- TODO **[優先級 - 高]** {具體行動 1}
+	- TODO **[優先級 - 中]** {具體行動 2}
+- #+BEGIN_NOTE
+  本摘要由 Logseq Daily Review Agent 自動提煉完成。
+  #+END_NOTE
+```
+
+* **追加區塊範本（第 2 次及以後執行時追加於文末）**：
+```markdown
+- ## 🔄 第 {N} 批補充彙整（HH:mm）
+	- ### 💡 新增筆記摘要
+		- | 原筆記來源 | 分類 | 核心摘要（50字內） | 關鍵標籤 |
+		  | :--- | :--- | :--- | :--- |
+		  | 原筆記名稱 | 專案 / 概念 / 洞見 / 雜記 | 簡要提煉（已校準專名） | #標準標籤 |
+	- ### 🧠 新增洞察與補充行動
+		- **補充脈絡**：{本次靈感與既有知識或先前批次的關聯}
+		- **SOP／原則沉澱候選**：{若有則標註，否則省略}
+		- TODO **[優先級 - 高]** {新增高槓桿行動}
+```
+
+### 步驟 4：安全歸檔與清理 (Safe Archive / Cleanup)
+1. **驗證產出**：確認 `pages/01專案___DailySummaries___{target_date}_Daily_Synthesis.md` 寫入成功且大小非 0。
+2. **清理與封存（僅針對 `00inbox/` 檔案；Journal 區塊保持原位不刪除）**：
+   - **預設模式**：將處理完畢的 `00inbox/` 原始筆記移至歸檔資料夾 `00inbox/_archive/{target_date 的 YYYY-MM}/`。
+   - **重名保護**：若歸檔資料夾已有同名筆記，自動更名為 `原檔名_{HHmm}.md`，避免歷史記錄被覆蓋。
+   - **刪除模式（可選）**：若使用者明確指定「刪除原始筆記」，則將檔案移至 `logseq/.recycle/`（或 `.trash/`）。
+3. **完成回報**：提供總結（「已完成 `{target_date}` 的靈感彙整，本次處理 N 篇，累計 M 篇，來源筆記已移至封存資料夾」）。
+
+## 搭配 Apple 捷徑（語音聽寫 + Gemini 校對快速收集靈感）
+
+本倉庫另於頂層 [`shortcuts/靈感.shortcut`](https://github.com/gavintux/zenlife-logseq/blob/main/shortcuts/%E9%9D%88%E6%84%9F.shortcut) 提供已去敏的選用 Apple 捷徑範本（維持 Skill 套件純文字可審計），讓你在 iPhone、iPad 或 Mac 上透過語音聽寫、交由 Gemini 2.5 Flash 自動校對錯字與標點後，一鍵存為 Markdown 筆記至 Graph 收件匣（`00inbox/`）：
+
+1. 至倉庫頂層下載 [`shortcuts/靈感.shortcut`](https://github.com/gavintux/zenlife-logseq/blob/main/shortcuts/%E9%9D%88%E6%84%9F.shortcut)，在 iPhone／iPad／Mac 上點擊開啟並檢視步驟後加入「捷徑（Shortcuts）」App。
+2. 匯入時系統會自動引導設定兩項參數：
+   - **Gemini API Key**：將網址末尾的 `YOUR_GEMINI_API_KEY` 替換為你自己的 [Google AI Studio](https://aistudio.google.com/apikey) Gemini API Key（若未填寫或離線，捷徑仍會自動退回儲存原始語音聽寫文字）。
+   - **儲存資料夾**：選擇你的 Logseq Graph 收件匣資料夾（預設 `00inbox/`）。
+3. 日常隨時啟動「靈感」捷徑口述想法，待同步回 Graph 後對 Agent 說「彙整今日」或「整理今日靈感」即可自動完成整理與歸檔。
+
+## 獨立 CLI 腳本（選用）
+
+若想透過排程或命令列執行，可使用 `scripts/process_inbox.py`：
+
+```bash
+python3 <skill_dir>/scripts/process_inbox.py --graph "<graph_root>" --date YYYY-MM-DD --dry-run
+```
