@@ -84,17 +84,29 @@
 
 ### 步驟 3：一鍵初始化 zenLife 強型別 Schema 與 LLM-Wiki
 
-在專案目錄執行一鍵初始化腳本，自動建立全部強型別屬性、27 個 Schema Tags 與 `Wiki Index`、`Wiki Log` 頁面（注意：Logseq 2.0.4 頁面名稱**不可含 `/`**，分類全面由強型別 Schema Tags 負責）：
+`bootstrap_zenlife_schema.py` 已內建完整 43 個強型別屬性與 27 個 Schema Tags 預設值，**不需要下載或 `git clone` 整個倉庫**，單檔即可執行（注意：Logseq 2.0.4 頁面名稱**不可含 `/`**，分類全面由強型別 Schema Tags 負責）：
 
+#### 方式 A：免 clone 單檔執行（推薦新手）
 ```bash
-# 先乾跑預覽所有預計執行的 logseq CLI 指令
-python3 templates/bootstrap_zenlife_schema.py --graph "MyGraph" --init-wiki --dry-run
+# 下載單一初始化腳本（內建預設 Schema，跑完可刪）
+curl -fsSL https://raw.githubusercontent.com/gavintux/zenlife-logseq/main/templates/bootstrap_zenlife_schema.py \
+  -o /tmp/bootstrap_zenlife_schema.py
 
-# 確認無誤後正式寫入 DB Graph
+# 先乾跑預覽所有預計執行的 logseq CLI 指令
+python3 /tmp/bootstrap_zenlife_schema.py --graph "MyGraph" --init-wiki --dry-run
+
+# 確認無誤後正式寫入 DB Graph（自動跳過系統內建屬性，並建立 Wiki Index / Wiki Log）
+python3 /tmp/bootstrap_zenlife_schema.py --graph "MyGraph" --init-wiki
+```
+
+#### 方式 B：已 `git clone` 本倉庫時直接執行（會優先讀取本地 [`templates/zenlife-schema.json`](./templates/zenlife-schema.json)）
+```bash
+cd zenlife-logseq
+python3 templates/bootstrap_zenlife_schema.py --graph "MyGraph" --init-wiki --dry-run
 python3 templates/bootstrap_zenlife_schema.py --graph "MyGraph" --init-wiki
 ```
 
-（選用）將 [`templates/cli-queries.edn`](./templates/cli-queries.edn) 內的 `:custom-queries` 合併到 `~/logseq/cli.edn`，即可於終端機直接執行 `logseq query --graph "MyGraph" --name contacts-all` 等常用查詢。
+（選用）若想在終端機快速呼叫常用查詢，可將 [`templates/cli-queries.edn`](./templates/cli-queries.edn) 內的 `:custom-queries` 合併到 `~/logseq/cli.edn`，即可執行 `logseq query --graph "MyGraph" --name contacts-all`。
 
 ---
 
@@ -290,7 +302,9 @@ Logseq 2.0.4 DB Graph ("MyGraph")
    npx skills update
    npx skills add gavintux/zenlife-logseq
    logseq skill install
-   python3 templates/bootstrap_zenlife_schema.py --graph "MyGraph" --dry-run
+   # 若需同步最新 Schema 屬性／標籤（免 clone，單檔即可跑）：
+   curl -fsSL https://raw.githubusercontent.com/gavintux/zenlife-logseq/main/templates/bootstrap_zenlife_schema.py -o /tmp/bootstrap_zenlife_schema.py
+   python3 /tmp/bootstrap_zenlife_schema.py --graph "MyGraph" --dry-run
    ```
 3. **驗證升級**：
    ```bash

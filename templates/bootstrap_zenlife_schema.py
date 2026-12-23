@@ -5,8 +5,13 @@ Automatically inspects existing & built-in properties via `logseq list property 
 so built-in properties (such as `status`, `type`, `url`, `description`, etc.) are reused cleanly
 without triggering "Can't change the given attributes for a built-in property".
 
-Usage:
-  python3 templates/bootstrap_zenlife_schema.py --graph "zenlife" --dry-run
+Usage (免 clone 單檔即可執行，內建預設 Schema；若同目錄存在 zenlife-schema.json 則優先讀取):
+  # 方式 A：免 clone 單檔下載並執行
+  curl -fsSL https://raw.githubusercontent.com/gavintux/zenlife-logseq/main/templates/bootstrap_zenlife_schema.py -o /tmp/bootstrap_zenlife_schema.py
+  python3 /tmp/bootstrap_zenlife_schema.py --graph "zenlife" --init-wiki --dry-run
+  python3 /tmp/bootstrap_zenlife_schema.py --graph "zenlife" --init-wiki
+
+  # 方式 B：已 clone 倉庫時直接執行
   python3 templates/bootstrap_zenlife_schema.py --graph "zenlife" --init-wiki
 """
 
@@ -21,6 +26,93 @@ import sys
 import tempfile
 from pathlib import Path
 from typing import Any
+
+DEFAULT_SCHEMA: dict[str, Any] = {
+    "version": "2.0.4",
+    "description": "zenLife for Logseq 2.0.4 DB Graph — 強型別屬性與標籤 Schema 定義（內建預設值）",
+    "properties": [
+        {"name": "categories", "type": "default", "cardinality": "many"},
+        {"name": "type", "type": "default", "cardinality": "many"},
+        {"name": "status", "type": "default", "cardinality": "one"},
+        {"name": "source-type", "type": "default", "cardinality": "one"},
+        {"name": "source", "type": "url", "cardinality": "one"},
+        {"name": "sources", "type": "default", "cardinality": "many"},
+        {"name": "url", "type": "url", "cardinality": "one"},
+        {"name": "website", "type": "url", "cardinality": "one"},
+        {"name": "topics", "type": "default", "cardinality": "many"},
+        {"name": "related", "type": "default", "cardinality": "many"},
+        {"name": "created-date", "type": "date", "cardinality": "one"},
+        {"name": "updated-date", "type": "date", "cardinality": "one"},
+        {"name": "published", "type": "date", "cardinality": "one"},
+        {"name": "start-date", "type": "date", "cardinality": "one"},
+        {"name": "end-date", "type": "date", "cardinality": "one"},
+        {"name": "first-met", "type": "date", "cardinality": "one"},
+        {"name": "last-met", "type": "date", "cardinality": "one"},
+        {"name": "met-dates", "type": "date", "cardinality": "many"},
+        {"name": "met-context", "type": "default", "cardinality": "one"},
+        {"name": "org", "type": "default", "cardinality": "many"},
+        {"name": "department", "type": "default", "cardinality": "one"},
+        {"name": "job-title", "type": "default", "cardinality": "one"},
+        {"name": "mobile", "type": "default", "cardinality": "one"},
+        {"name": "phone", "type": "default", "cardinality": "one"},
+        {"name": "email", "type": "default", "cardinality": "one"},
+        {"name": "line-id", "type": "default", "cardinality": "one"},
+        {"name": "loc", "type": "default", "cardinality": "many"},
+        {"name": "address", "type": "default", "cardinality": "one"},
+        {"name": "coordinates", "type": "default", "cardinality": "one"},
+        {"name": "introduced-by", "type": "default", "cardinality": "many"},
+        {"name": "people", "type": "default", "cardinality": "many"},
+        {"name": "author", "type": "default", "cardinality": "many"},
+        {"name": "speaker", "type": "default", "cardinality": "many"},
+        {"name": "mood", "type": "default", "cardinality": "one"},
+        {"name": "rating", "type": "number", "cardinality": "one"},
+        {"name": "review-period", "type": "default", "cardinality": "one"},
+        {"name": "processed-notes-count", "type": "number", "cardinality": "one"},
+        {"name": "run-count", "type": "number", "cardinality": "one"},
+        {"name": "year", "type": "number", "cardinality": "one"},
+        {"name": "isbn", "type": "default", "cardinality": "one"},
+        {"name": "pages-count", "type": "number", "cardinality": "one"},
+        {"name": "genre", "type": "default", "cardinality": "many"},
+        {"name": "birthday", "type": "date", "cardinality": "one"},
+    ],
+    "tags": [
+        {
+            "name": "Contact",
+            "properties": [
+                "type", "org", "department", "job-title",
+                "mobile", "phone", "email", "line-id", "website",
+                "loc", "address", "topics", "introduced-by",
+                "first-met", "last-met", "met-dates", "met-context", "related",
+            ],
+        },
+        {"name": "DailySummary", "properties": ["created-date", "updated-date", "processed-notes-count", "run-count", "topics"]},
+        {"name": "DailyReview", "properties": ["created-date", "review-period", "status", "mood", "rating"]},
+        {"name": "WeeklyReview", "properties": ["created-date", "review-period", "status"]},
+        {"name": "MonthlyReview", "properties": ["created-date", "review-period", "status"]},
+        {"name": "Wiki", "properties": ["status", "topics", "sources", "created-date", "updated-date"]},
+        {"name": "Note", "properties": ["status", "source-type", "source", "author", "topics", "created-date"]},
+        {"name": "Zettelkasten", "properties": ["status", "topics", "source", "created-date"]},
+        {"name": "Spark", "properties": ["status", "created-date", "topics"]},
+        {"name": "Inbox", "properties": ["created-date"]},
+        {"name": "Project", "properties": ["type", "org", "status", "start-date", "end-date", "year", "url"]},
+        {"name": "Meeting", "properties": ["type", "created-date", "org", "loc", "people", "topics"]},
+        {"name": "Event", "properties": ["type", "start-date", "end-date", "loc", "speaker", "topics"]},
+        {"name": "Clipping", "properties": ["author", "source", "source-type", "published", "created-date", "topics"]},
+        {"name": "Book", "properties": ["author", "genre", "year", "isbn", "pages-count", "rating", "topics", "status"]},
+        {"name": "Author", "properties": ["topics"]},
+        {"name": "Person", "properties": ["org", "birthday", "topics"]},
+        {"name": "Trip", "properties": ["start-date", "end-date", "loc", "coordinates"]},
+        {"name": "Attraction", "properties": ["loc", "coordinates", "rating"]},
+        {"name": "Place", "properties": ["type", "loc", "address", "coordinates", "rating"]},
+        {"name": "Movie", "properties": ["genre", "year", "rating", "topics"]},
+        {"name": "Podcast", "properties": ["author", "url", "published", "rating", "topics"]},
+        {"name": "Recipe", "properties": ["type", "rating", "url"]},
+        {"name": "Post", "properties": ["status", "published", "url", "topics"]},
+        {"name": "Quote", "properties": ["author", "source", "topics"]},
+        {"name": "AboutMe", "properties": ["created-date", "updated-date"]},
+        {"name": "Rules", "properties": ["status", "created-date", "updated-date"]},
+    ],
+}
 
 
 def find_logseq_bin() -> str:
@@ -119,13 +211,25 @@ def main() -> int:
         help="Logseq 2.0.4 DB Graph 名稱（或設定 LOGSEQ_GRAPH）",
     )
     parser.add_argument("--root-dir", default=os.getenv("LOGSEQ_CLI_ROOT_DIR", ""), help="選用：Logseq CLI root-dir（預設 ~/logseq）")
-    parser.add_argument("--schema", default=str(Path(__file__).resolve().parent / "zenlife-schema.json"), help="Schema JSON 路徑")
+    parser.add_argument("--schema", default="", help="選用：自訂 Schema JSON 路徑（未指定時優先讀取同目錄 zenlife-schema.json，否則自動使用內建預設 Schema）")
     parser.add_argument("--init-wiki", action="store_true", help="同時建立 `Wiki Index` 與 `Wiki Log` 初始頁面（已存在不重複寫入）")
     parser.add_argument("--dry-run", action="store_true", help="僅印出預計執行的 logseq CLI 指令，不寫入資料庫")
     args = parser.parse_args()
 
     logseq_bin = find_logseq_bin()
-    schema = json.loads(Path(args.schema).read_text(encoding="utf-8"))
+
+    if args.schema:
+        schema_path = Path(os.path.expanduser(args.schema))
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        schema_source = str(schema_path)
+    else:
+        sibling = Path(__file__).resolve().parent / "zenlife-schema.json" if "__file__" in globals() else None
+        if sibling and sibling.is_file():
+            schema = json.loads(sibling.read_text(encoding="utf-8"))
+            schema_source = str(sibling)
+        else:
+            schema = DEFAULT_SCHEMA
+            schema_source = "built-in DEFAULT_SCHEMA"
 
     global_opts: list[str] = []
     if args.root_dir:
@@ -134,7 +238,7 @@ def main() -> int:
     props = schema.get("properties", [])
     tags = schema.get("tags", [])
 
-    print(f"🚀 準備初始化 zenLife 2.0 Schema 至 Graph `{args.graph}`（{len(props)} 個強型別屬性、{len(tags)} 個標籤）")
+    print(f"🚀 準備初始化 zenLife 2.0 Schema 至 Graph `{args.graph}`（{len(props)} 個強型別屬性、{len(tags)} 個標籤；來源：{schema_source}）")
 
     existing_props = set() if args.dry_run else list_existing_properties(logseq_bin, global_opts, args.graph)
     if existing_props:
